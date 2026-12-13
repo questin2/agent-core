@@ -1,0 +1,7 @@
+# 示例组合包：本地开发用相对路径，安装后仍相对本文件解析
+- insert:
+    - id: hello-plugin
+      name: ./lib/index.js
+      config:
+        greeting: Hi
+        maxRetries: 5

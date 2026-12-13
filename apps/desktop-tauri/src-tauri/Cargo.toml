@@ -1,0 +1,30 @@
+[package]
+name = "agent-demo-tauri"
+version = "0.0.1"
+description = "Agent Demo 的 Tauri 壳 spike：验证 Rust 侧拉起 Core 与复用现有 renderer"
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = [
+  "process",
+  "io-util",
+  "sync",
+  "time",
+  "macros",
+  "rt-multi-thread",
+] }
+getrandom = "0.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

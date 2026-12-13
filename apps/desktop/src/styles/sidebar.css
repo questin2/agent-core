@@ -1,0 +1,601 @@
+/* =====================================================================
+ * sidebar.css · 侧栏：会话线程（主）/ 内核任务（可展开）/ Step 时间轴
+ * ===================================================================== */
+
+.sidebar {
+  width: var(--sidebar-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface-sidebar);
+  /* 收起侧栏走 margin-left 而不是 transform：侧栏在主列左侧的正常流里，
+   * transform 不会让主列跟着让位，动画结束会「跳一下」。margin 每帧触发
+   * 一次布局，但这是一次性、浅树、定宽元素的动画，实测无掉帧；
+   * 换成 scaleX 之类的合成层技巧反而要重写整个 shell 的布局方式。 */
+  transition: margin-left var(--dur-3) var(--ease-out);
+}
+
+.app[data-sidebar='collapsed'] .sidebar {
+  margin-left: calc(-1 * var(--sidebar-width));
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 8px;
+  flex: none;
+}
+
+.panel-title {
+  font: 500 var(--fs-sm) var(--font-sans);
+  color: var(--text);
+}
+
+.panel-subtitle {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.sidebar-search {
+  margin: 0 12px 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-panel);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  outline: none;
+  flex: none;
+  transition: border-color var(--dur-1), box-shadow var(--dur-1);
+}
+
+.sidebar-search::placeholder {
+  color: var(--text-dim);
+}
+
+.sidebar-search:focus {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---------------- 线程列表 ---------------- */
+
+.thread-list {
+  flex: 1 1 auto;
+  min-height: 100px;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+
+.thread-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: fade-in var(--dur-2) var(--ease-out);
+}
+
+.thread-group-label {
+  padding: 10px 8px 4px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.thread-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-align: left;
+  color: var(--text-muted);
+  transition: background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+  position: relative;
+}
+
+.thread-item:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+
+.thread-item-active {
+  background: var(--overlay-active);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.thread-item-active::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: grow-y var(--dur-2) var(--ease-out);
+}
+
+.thread-dot,
+.task-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--dot-idle);
+  flex: none;
+  transition: background-color var(--dur-2), box-shadow var(--dur-2);
+}
+
+.task-dot-running,
+.task-dot-planning,
+.task-dot-queued {
+  background: var(--accent);
+  animation: pulse-dot 1.2s infinite;
+}
+
+.task-dot-waiting_approval,
+.task-dot-paused {
+  background: var(--warn);
+}
+
+.task-dot-failed,
+.task-dot-cancelled {
+  background: var(--danger);
+}
+
+.task-dot-completed {
+  background: var(--text-dim);
+}
+
+.thread-dot[data-run='running'],
+.thread-dot[data-run='queued'] {
+  box-shadow: 0 0 8px var(--accent-halo);
+}
+
+.thread-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thread-item-title {
+  font-size: var(--fs-sm);
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-preview {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-item-meta {
+  display: flex;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+/* ---------------- 折叠分区 ---------------- */
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font: var(--fs-xs) var(--font-sans);
+  text-align: left;
+  flex: none;
+  transition: color var(--dur-1), background-color var(--dur-1);
+}
+
+.section-toggle:hover {
+  color: var(--text);
+  background: var(--overlay-hover);
+}
+
+.section-caret {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  transition: transform var(--dur-2) var(--ease-out),
+    color var(--dur-1);
+}
+
+.section-toggle[aria-expanded='true'] .section-caret {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+
+.section-count {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+.section-note {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.kernel-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 6px 8px;
+  overflow-y: auto;
+  max-height: 46vh;
+  animation: unfold var(--dur-3) var(--ease-out);
+}
+
+/* ---------------- 聚焦卡片 ---------------- */
+
+.focus-card {
+  margin: 2px 6px 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+}
+
+.focus-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.focus-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.focus-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  flex: none;
+}
+
+.focus-running,
+.focus-planning,
+.focus-queued {
+  background: var(--accent);
+  animation: pulse-dot 1.2s infinite;
+}
+
+.focus-waiting_approval,
+.focus-paused {
+  background: var(--warn);
+}
+
+.focus-failed,
+.focus-cancelled {
+  background: var(--danger);
+}
+
+.focus-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
+.progress-track {
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 3px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--accent), var(--accent-line));
+  transition: transform var(--dur-4) var(--ease-out);
+}
+
+.focus-progress-label {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.focus-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.focus-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--surface-inset);
+}
+
+.focus-metric b {
+  color: var(--text);
+  font: 500 var(--fs-xs) var(--font-mono);
+}
+
+.focus-metric span {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+/* ---------------- 任务卡 ---------------- */
+
+.task-filters {
+  display: flex;
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.task-filter {
+  padding: 3px 9px;
+  border-radius: 20px;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  transition: color var(--dur-1), background-color var(--dur-1);
+}
+
+.task-filter:hover {
+  color: var(--text);
+}
+
+.task-filter-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background-color var(--dur-1), border-color var(--dur-1);
+}
+
+.task-card:hover {
+  background: var(--overlay-hover);
+  border-color: var(--line);
+}
+
+.task-card-active {
+  background: var(--overlay-active);
+  border-color: var(--line);
+}
+
+.task-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.task-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.task-card-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-badge {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--text-dim);
+  font: var(--fs-2xs) var(--font-mono);
+  white-space: nowrap;
+}
+
+.task-badge-running,
+.task-badge-planning,
+.task-badge-queued {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+
+.task-badge-waiting_approval,
+.task-badge-paused {
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+
+.task-badge-failed,
+.task-badge-cancelled {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.task-preview {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-stage {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.task-stage i {
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background-color var(--dur-2);
+}
+
+.task-stage i[data-state='done'] {
+  background: var(--accent);
+}
+
+.task-stage i[data-state='active'] {
+  background: var(--warn);
+  animation: pulse-dot 1.4s infinite;
+}
+
+.task-stage i[data-state='error'] {
+  background: var(--danger);
+}
+
+.task-card-metrics {
+  display: flex;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.task-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.task-metric-alert {
+  color: var(--warn);
+}
+
+.task-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 4px 0 0;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.task-card:hover .task-card-actions,
+.task-card:focus-within .task-card-actions {
+  opacity: 1;
+}
+
+.task-action {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  transition: color var(--dur-1), background-color var(--dur-1);
+}
+
+.task-action:hover {
+  color: var(--text);
+  background: var(--overlay-active);
+}
+
+.task-action-danger {
+  color: var(--danger);
+}
+
+.task-rename {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  width: 100%;
+}
+
+.task-rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  background: var(--surface-inset);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  outline: none;
+}
+
+/* ---------------- 侧栏底部分区 ---------------- */
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 6px 10px;
+  flex: none;
+}
+
+.sidebar-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 4px;
+  color: var(--text-muted);
+  font: var(--fs-xs) var(--font-sans);
+  flex: none;
+}
+
+.timeline-scroll {
+  flex: 1 1 140px;
+  min-height: 110px;
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}

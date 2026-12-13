@@ -1,0 +1,2361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>AGENT·CORE — 融合原型（三栏 / 流式 / 审批 / Diff）</title>
+<style>
+/* ============================================================
+   1. Design tokens（融合规范：ui-2 的排版与间距 + ui-1 的终端质感）
+   ============================================================ */
+:root{
+  --bg-0:#07090A; --bg-1:#0C0F11; --bg-2:#121718;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
+  --line-active:rgba(198,255,61,.28);
+  --text:#E7EDE9; --mute:#8A948F; --dim:#7A857F;
+  --sig:#C6FF3D; --sig-soft:rgba(198,255,61,.12);
+  --add:#7BE08A; --add-bg:rgba(123,224,138,.10);
+  --del:#FF7A7A; --del-bg:rgba(255,92,92,.10);
+  --warn:#FFC857; --warn-bg:rgba(255,200,87,.10);
+  --danger:#FF5C5C; --danger-bg:rgba(255,92,92,.10);
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  --e-out:cubic-bezier(.16,1,.3,1); --e-io:cubic-bezier(.65,0,.35,1);
+  --r4:4px; --r8:8px; --r12:12px;
+  color-scheme:dark;
+}
+/* ============================================================
+   2. Base
+   ============================================================ */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg-0);color:var(--text);
+  font:400 13px/1.45 var(--sans);overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sig);outline-offset:2px;border-radius:3px}
+.mono{font-family:var(--mono);font-variant-ligatures:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:8px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2);background-clip:content-box}
+::-webkit-scrollbar-corner{background:transparent}
+
+/* ============================================================
+   3. App shell
+   ============================================================ */
+.app{height:100vh;display:grid;grid-template-rows:56px minmax(0,1fr) 28px}
+.topbar{
+  display:flex;align-items:center;gap:14px;padding:0 14px;
+  border-bottom:1px solid var(--line);background:var(--bg-1);position:relative;z-index:30;
+}
+.brand{display:flex;align-items:center;gap:10px;user-select:none}
+.mark{
+  width:26px;height:26px;border:1px solid var(--sig);border-radius:7px;
+  display:grid;place-items:center;position:relative;transform:rotate(-8deg);flex:0 0 auto;
+}
+.mark::before{content:"";width:8px;height:8px;border:2px solid var(--sig);transform:rotate(45deg)}
+.mark::after{content:"";position:absolute;width:4px;height:4px;background:var(--sig);right:-2px;top:-2px}
+.brand-name{font-weight:600;letter-spacing:.12em;font-size:13px}
+.brand-sub{font:10px var(--mono);color:var(--dim);letter-spacing:.12em;padding-left:10px;border-left:1px solid var(--line)}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;
+  border:1px solid var(--line);border-radius:var(--r8);background:var(--bg-2);
+  font:11px var(--mono);color:var(--mute);max-width:260px;
+}
+.chip b{color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+.iconbtn{
+  display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;
+  border:1px solid var(--line);border-radius:var(--r8);font:11px var(--mono);color:var(--mute);
+  transition:border-color 160ms var(--e-out),color 160ms var(--e-out),transform 160ms var(--e-out);
+}
+.iconbtn:hover{border-color:var(--line-2);color:var(--text);transform:translateY(-1px)}
+.iconbtn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.conn{
+  display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 11px;
+  border:1px solid var(--line);border-radius:999px;font:11px var(--mono);color:var(--mute);
+  background:var(--bg-2);
+}
+.conn i{width:6px;height:6px;border-radius:50%;background:var(--mute);flex:0 0 auto}
+.conn[data-state="ready"]{border-color:rgba(198,255,61,.24);color:var(--text)}
+.conn[data-state="ready"] i{background:var(--sig);box-shadow:0 0 10px rgba(198,255,61,.7);animation:pulse 2.4s var(--e-io) infinite}
+.conn[data-state="restarting"]{border-color:rgba(255,200,87,.3);color:var(--warn)}
+.conn[data-state="restarting"] i{background:var(--warn);animation:pulse 1.2s linear infinite}
+.conn[data-state="crashed"]{border-color:rgba(255,92,92,.4);color:var(--danger)}
+.conn[data-state="crashed"] i{background:var(--danger)}
+.conn[data-state="starting"]{color:var(--mute)}
+@keyframes pulse{50%{opacity:.35;transform:scale(.72)}}
+
+.shell{display:grid;grid-template-columns:256px minmax(0,1fr) 400px;min-height:0}
+.rail{display:flex;flex-direction:column;min-height:0;background:var(--bg-1);border-right:1px solid var(--line)}
+.main{display:flex;flex-direction:column;min-height:0;background:var(--bg-0);position:relative}
+.inspector{display:flex;flex-direction:column;min-height:0;background:var(--bg-1);border-left:1px solid var(--line)}
+
+/* ============================================================
+   4. Rail
+   ============================================================ */
+.rail-head{padding:10px 10px 8px;border-bottom:1px solid var(--line)}
+.btn-new{
+  width:100%;height:34px;border:1px solid var(--line-2);border-radius:var(--r8);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font:12px var(--sans);color:var(--text);background:var(--bg-2);
+  transition:border-color 160ms var(--e-out),transform 160ms var(--e-out),background 160ms;
+}
+.btn-new:hover{border-color:var(--line-active);background:rgba(198,255,61,.05);transform:translateY(-1px)}
+.btn-new kbd{font:10px var(--mono);color:var(--dim);border:1px solid var(--line);padding:1px 4px;border-radius:3px}
+.filters{display:flex;gap:4px;margin-top:8px}
+.filter{
+  flex:1;height:24px;border-radius:var(--r4);font:11px var(--mono);color:var(--dim);
+  border:1px solid transparent;transition:color 160ms,border-color 160ms,background 160ms;
+}
+.filter:hover{color:var(--text)}
+.filter.active{color:var(--sig);background:var(--sig-soft);border-color:rgba(198,255,61,.2)}
+.rail-list{flex:1;overflow:auto;padding:6px}
+.task{
+  display:block;width:100%;text-align:left;padding:9px 10px;border-radius:var(--r8);
+  border:1px solid transparent;border-left:2px solid transparent;margin-bottom:2px;
+  transition:background 160ms,border-color 160ms;
+}
+.task:hover{background:rgba(255,255,255,.03)}
+.task.active{background:rgba(198,255,61,.06);border-color:rgba(198,255,61,.16);border-left-color:var(--sig)}
+.task-top{display:flex;align-items:center;gap:7px}
+.task-title{
+  flex:1;min-width:0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);
+}
+.task-meta{display:flex;align-items:center;gap:8px;margin-top:5px;font:10.5px var(--mono);color:var(--dim)}
+.dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto;background:var(--mute)}
+.dot[data-s="planning"],.dot[data-s="running"]{background:var(--sig);box-shadow:0 0 8px rgba(198,255,61,.6);animation:pulse 2.4s var(--e-io) infinite}
+.dot[data-s="paused"],.dot[data-s="waiting_approval"]{background:var(--warn)}
+.dot[data-s="completed"]{background:transparent;border:1px solid var(--mute)}
+.dot[data-s="failed"]{background:var(--danger)}
+.dot[data-s="cancelled"]{background:var(--dim)}
+.badges{display:flex;gap:4px;margin-left:auto}
+.badge{
+  min-width:16px;height:16px;padding:0 4px;border-radius:4px;display:inline-flex;
+  align-items:center;justify-content:center;font:10px var(--mono);
+}
+.badge.amber{color:var(--warn);background:var(--warn-bg);border:1px solid rgba(255,200,87,.28)}
+.badge.mute{color:var(--mute);background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.badge.red{color:var(--danger);background:var(--danger-bg);border:1px solid rgba(255,92,92,.28)}
+
+/* ============================================================
+   5. Main head / timeline / composer
+   ============================================================ */
+.main-head{
+  display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:52px;
+  border-bottom:1px solid var(--line);background:var(--bg-0);
+}
+.mh-left{min-width:0;display:flex;align-items:center;gap:10px;flex:1}
+.task-h{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;
+  font:10.5px var(--mono);border:1px solid var(--line);color:var(--mute);flex:0 0 auto;
+}
+.pill[data-s="running"],.pill[data-s="planning"]{color:var(--sig);border-color:rgba(198,255,61,.24);background:rgba(198,255,61,.06)}
+.pill[data-s="waiting_approval"],.pill[data-s="paused"]{color:var(--warn);border-color:rgba(255,200,87,.28);background:var(--warn-bg)}
+.pill[data-s="failed"]{color:var(--danger);border-color:rgba(255,92,92,.3);background:var(--danger-bg)}
+.pill[data-s="completed"]{color:var(--mute)}
+.mh-actions{display:flex;gap:6px;flex:0 0 auto}
+
+.timeline{flex:1;overflow:auto;padding:14px 16px 24px;scroll-behavior:smooth}
+.ev{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;position:relative;padding-bottom:10px}
+.ev-rail{display:flex;flex-direction:column;align-items:center;padding-top:6px;position:relative}
+.ev-rail::after{content:"";position:absolute;top:16px;bottom:-10px;width:1px;background:var(--line)}
+.ev:last-child .ev-rail::after{display:none}
+.ev-dot{width:7px;height:7px;border-radius:50%;background:var(--line-2);position:relative;z-index:1;flex:0 0 auto}
+.ev[data-tone="run"] .ev-dot{background:var(--sig);box-shadow:0 0 8px rgba(198,255,61,.55)}
+.ev[data-tone="warn"] .ev-dot{background:var(--warn)}
+.ev[data-tone="ok"] .ev-dot{background:var(--add)}
+.ev[data-tone="bad"] .ev-dot{background:var(--danger)}
+.ev time{font:10px var(--mono);color:var(--dim);margin-top:5px;letter-spacing:-.02em}
+.ev-body{min-width:0}
+.ev-kind{font:10px var(--mono);color:var(--dim);letter-spacing:.02em;margin:2px 0 5px}
+.ev-kind b{color:var(--mute);font-weight:400}
+.card{
+  border:1px solid var(--line);border-radius:var(--r12);background:var(--bg-1);
+  padding:11px 13px;transition:border-color 160ms;
+}
+.card:hover{border-color:var(--line-2)}
+.card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card-title{font-size:12.5px;font-weight:600}
+.card-sub{margin:6px 0 0;color:var(--mute);font-size:12px;line-height:1.6}
+.type-chip{
+  font:10px var(--mono);color:var(--mute);border:1px solid var(--line);border-radius:var(--r4);
+  padding:1px 5px;background:rgba(255,255,255,.02);
+}
+.model-badge{
+  margin-left:auto;font:10px var(--mono);color:var(--mute);
+  border:1px solid var(--line);border-radius:999px;padding:1px 7px;white-space:nowrap;
+}
+.sys-row{
+  display:flex;align-items:center;gap:8px;font:11px var(--mono);color:var(--mute);
+  border:1px dashed var(--line);border-radius:var(--r8);padding:7px 10px;
+}
+.sys-row[data-tone="warn"]{color:var(--warn);border-color:rgba(255,200,87,.28);background:var(--warn-bg)}
+.sys-row[data-tone="ok"]{color:var(--add);border-color:rgba(123,224,138,.26);background:rgba(123,224,138,.06)}
+.sys-row[data-tone="bad"]{color:var(--danger);border-color:rgba(255,92,92,.3);background:var(--danger-bg)}
+.sys-row .grow{flex:1}
+.link-btn{font:11px var(--mono);color:var(--sig);text-decoration:none;white-space:nowrap}
+.link-btn:hover{text-decoration:underline}
+
+.stream{border:1px solid var(--line);border-radius:var(--r12);background:var(--bg-1);padding:11px 13px}
+.stream-head{display:flex;align-items:center;gap:8px;font:10px var(--mono);color:var(--dim)}
+.stream-text{
+  margin-top:7px;font:12.5px/1.8 var(--mono);color:#C9D3CC;white-space:pre-wrap;word-break:break-word;
+}
+.stream-foot{display:flex;gap:10px;margin-top:8px;font:10px var(--mono);color:var(--dim)}
+.cursor{display:inline-block;width:7px;height:13px;background:var(--sig);vertical-align:-2px;margin-left:2px;animation:blink 1.05s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.stream.done .cursor{display:none}
+
+.plan{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.plan-item{display:flex;align-items:center;gap:8px;font:11.5px var(--mono);color:var(--mute)}
+.plan-item i{width:12px;text-align:center;color:var(--dim);font-style:normal}
+.plan-item[data-s="running"]{color:var(--text)}
+.plan-item[data-s="running"] i{color:var(--sig)}
+.plan-item[data-s="completed"]{color:var(--dim)}
+.plan-item[data-s="completed"] i{color:var(--add)}
+
+.cmd{
+  margin:0;border:1px solid var(--line);border-radius:var(--r8);background:#0A0D0E;
+  padding:9px 11px;font:11.5px/1.7 var(--mono);color:#C3D1C8;overflow:auto;white-space:pre-wrap;word-break:break-word;
+}
+.cmd .p{color:var(--sig)}
+
+.art-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.art-file{font:12px var(--mono);color:var(--text)}
+.stat-add{color:var(--add);font:11px var(--mono)}
+.stat-del{color:var(--del);font:11px var(--mono)}
+.rev-chip{
+  font:10px var(--mono);border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--mute);
+}
+.rev-chip[data-s="in_review"]{color:var(--warn);border-color:rgba(255,200,87,.3)}
+.rev-chip[data-s="approved"]{color:var(--add);border-color:rgba(123,224,138,.3)}
+.rev-chip[data-s="changes_requested"]{color:var(--warn);border-color:rgba(255,200,87,.3)}
+.rev-chip[data-s="rejected"]{color:var(--danger);border-color:rgba(255,92,92,.3)}
+
+.err-card{border:1px solid rgba(255,92,92,.32);border-radius:var(--r12);background:var(--danger-bg);padding:11px 13px}
+.err-code{font:11px var(--mono);color:var(--danger);letter-spacing:.04em}
+.err-msg{margin:6px 0 0;font-size:12px;color:#E3C9C9}
+.err-actions{margin-top:9px;display:flex;gap:8px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;
+  border:1px solid var(--line-2);border-radius:var(--r8);font-size:12px;color:var(--text);
+  transition:transform 160ms var(--e-out),border-color 160ms,background 160ms,opacity 160ms;
+}
+.btn:hover{border-color:rgba(198,255,61,.4);transform:translateY(-1px)}
+.btn:active{transform:none;opacity:.9}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;border-color:var(--line)}
+.btn.primary{background:var(--sig);border-color:var(--sig);color:#0A0D05;font-weight:600}
+.btn.primary:hover{box-shadow:0 6px 20px rgba(198,255,61,.18)}
+.btn.ghost{border-color:var(--line);color:var(--mute)}
+.btn.danger{border-color:rgba(255,92,92,.45);color:var(--danger)}
+.btn.danger:hover{background:var(--danger-bg)}
+.btn kbd{font:10px var(--mono);opacity:.7;border:1px solid currentColor;border-radius:3px;padding:0 3px}
+
+.composer{border-top:1px solid var(--line);padding:10px 16px 12px;background:var(--bg-1)}
+.composer textarea{
+  width:100%;resize:none;border:1px solid var(--line);border-radius:var(--r8);background:var(--bg-2);
+  padding:9px 11px;font:12.5px/1.6 var(--sans);color:var(--text);min-height:56px;max-height:140px;
+  transition:border-color 160ms;
+}
+.composer textarea::placeholder{color:var(--dim)}
+.composer textarea:focus{border-color:var(--line-active);outline:none}
+.composer-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.sel{
+  height:26px;border:1px solid var(--line);border-radius:var(--r4);background:var(--bg-2);
+  color:var(--mute);font:10.5px var(--mono);padding:0 6px;
+}
+.hint{font:10px var(--mono);color:var(--dim)}
+.composer-row .spacer{flex:1}
+
+/* ============================================================
+   6. Inspector
+   ============================================================ */
+.tabs{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line);align-items:center}
+.tab{
+  position:relative;height:30px;padding:0 10px;border-radius:var(--r4) var(--r4) 0 0;
+  font:11px var(--mono);color:var(--dim);transition:color 160ms,background 160ms;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--sig);background:rgba(198,255,61,.06)}
+.tab.active::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:1px;background:var(--sig)}
+.tab .cnt{
+  display:inline-block;min-width:14px;height:14px;line-height:14px;text-align:center;
+  border-radius:4px;background:var(--warn-bg);color:var(--warn);font-size:9.5px;margin-left:5px;padding:0 3px;
+}
+.tab .dot-new{width:5px;height:5px;border-radius:50%;background:var(--sig);display:inline-block;margin-left:5px;vertical-align:2px}
+.inspector-body{flex:1;overflow:auto;padding:12px}
+.pane{display:none}
+.pane.active{display:block}
+.pane-empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  min-height:280px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:var(--r12);
+  position:relative;overflow:hidden;
+}
+.pane-empty strong{color:var(--text);font-size:13px;font-weight:600}
+.pane-empty p{margin:0;font-size:11.5px;max-width:250px;line-height:1.7}
+
+/* topology */
+.topo-branch{display:flex;align-items:center;gap:8px;font:10px var(--mono);color:var(--dim);margin-bottom:10px}
+.topo-branch .chip{border-radius:var(--r4);height:20px;padding:0 7px;font-size:10px}
+.topo{display:flex;flex-direction:column}
+.topo-node{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--line);
+  border-radius:var(--r8);background:var(--bg-2);cursor:pointer;transition:border-color 160ms,transform 160ms;
+}
+.topo-node:hover{border-color:var(--line-2);transform:translateY(-1px)}
+.topo-node[data-status="running"]{border-color:rgba(198,255,61,.32);box-shadow:inset 0 0 0 1px rgba(198,255,61,.08)}
+.topo-node[data-status="paused"]{border-color:rgba(255,200,87,.35)}
+.topo-node[data-status="failed"]{border-color:rgba(255,92,92,.4)}
+.topo-node[data-status="completed"]{opacity:.82}
+.topo-node .tn-type{font:10px var(--mono);color:var(--dim);min-width:52px}
+.topo-node .tn-title{flex:1;font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topo-node .tn-state{font:10px var(--mono);color:var(--mute)}
+.topo-node[data-status="running"] .tn-state{color:var(--sig)}
+.topo-node[data-status="paused"] .tn-state{color:var(--warn)}
+.topo-node[data-status="failed"] .tn-state{color:var(--danger)}
+.topo-link{height:18px;display:flex;justify-content:center;position:relative}
+.topo-link::before{content:"";width:1px;height:100%;background:var(--line-2)}
+.topo-link.active::after{
+  content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:var(--sig);
+  box-shadow:0 0 8px var(--sig);animation:flow 1.6s var(--e-io) infinite;
+}
+@keyframes flow{0%{top:-2px;opacity:0}30%{opacity:1}100%{top:16px;opacity:0}}
+
+/* diff */
+.diff-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.diff-head .file{font:11.5px var(--mono);color:var(--text)}
+.diff-scroll{border:1px solid var(--line);border-radius:var(--r8);overflow:auto;background:#0A0D0E}
+.hunk-head{
+  position:sticky;top:0;z-index:2;padding:5px 10px;font:10.5px var(--mono);color:var(--warn);
+  background:#10161A;border-bottom:1px solid var(--line);
+}
+.dline{
+  display:grid;grid-template-columns:38px 38px 12px minmax(0,1fr) 26px;align-items:center;
+  font:11.5px/1.7 var(--mono);min-height:22px;position:relative;
+}
+.dline:hover{background:rgba(255,255,255,.025)}
+.dline .ln{color:var(--dim);text-align:right;padding-right:7px;font-size:10.5px;user-select:none}
+.dline .mk{color:var(--dim);text-align:center;user-select:none}
+.dline .code{white-space:pre;overflow-x:auto;padding:0 6px;color:#C3D1C8}
+.dline.add{background:var(--add-bg)}
+.dline.add .mk,.dline.add .code{color:var(--add)}
+.dline.del{background:var(--del-bg)}
+.dline.del .mk,.dline.del .code{color:var(--del)}
+.dline.commented{box-shadow:inset 2px 0 0 var(--sig)}
+.add-comment{
+  width:18px;height:18px;border:1px solid var(--line-2);border-radius:4px;color:var(--mute);
+  display:grid;place-items:center;font:12px var(--mono);opacity:0;transition:opacity 120ms,border-color 120ms;
+  margin-right:4px;
+}
+.dline:hover .add-comment,.add-comment:focus-visible{opacity:1}
+.add-comment:hover{border-color:var(--sig);color:var(--sig)}
+.dline.flash{animation:flash 1.2s var(--e-out) 1}
+@keyframes flash{0%,100%{background-color:transparent}25%{background-color:rgba(198,255,61,.14)}}
+
+.thread{
+  margin:4px 8px 8px 88px;border:1px solid var(--line);border-left:2px solid var(--sig);
+  border-radius:var(--r8);background:var(--bg-1);padding:8px 10px;
+}
+.thread.resolved{border-left-color:var(--line-2);opacity:.7}
+.thread-head{display:flex;align-items:center;gap:7px;font:10px var(--mono);color:var(--dim)}
+.sev{font:9.5px var(--mono);padding:1px 5px;border-radius:3px;border:1px solid var(--line)}
+.sev.note{color:var(--mute)}
+.sev.issue{color:var(--warn);border-color:rgba(255,200,87,.35);background:var(--warn-bg)}
+.sev.blocker{color:var(--danger);border-color:rgba(255,92,92,.4);background:var(--danger-bg)}
+.thread-body{margin:5px 0 0;font-size:12px;line-height:1.65;color:#CFD8D3}
+.thread-actions{display:flex;gap:10px;margin-top:6px}
+.thread-actions button{font:10.5px var(--mono);color:var(--mute)}
+.thread-actions button:hover{color:var(--sig)}
+
+.comment-form{
+  margin:4px 8px 8px 88px;border:1px solid var(--line-active);border-radius:var(--r8);
+  background:var(--bg-2);padding:8px 10px;
+}
+.comment-form textarea{
+  width:100%;min-height:52px;resize:vertical;border:1px solid var(--line);border-radius:var(--r4);
+  background:#0A0D0E;padding:7px 8px;font:12px/1.6 var(--sans);color:var(--text);
+}
+.comment-form textarea:focus{outline:none;border-color:var(--line-active)}
+.comment-form-row{display:flex;align-items:center;gap:8px;margin-top:7px}
+.diff-foot{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;
+  border-top:1px solid var(--line);
+}
+.diff-foot .spacer{flex:1}
+
+/* review list */
+.cmt{border:1px solid var(--line);border-radius:var(--r8);background:var(--bg-2);padding:9px 10px;margin-bottom:8px}
+.cmt-head{display:flex;align-items:center;gap:7px;font:10px var(--mono);color:var(--dim)}
+.cmt-anchor{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.cmt-body{margin:6px 0 0;font-size:12px;line-height:1.65;color:#CFD8D3}
+.cmt-foot{display:flex;gap:10px;margin-top:7px}
+.cmt-foot button{font:10.5px var(--mono);color:var(--mute)}
+.cmt-foot button:hover{color:var(--sig)}
+.filter-row{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+
+/* steps */
+.step{border:1px solid var(--line);border-radius:var(--r8);background:var(--bg-2);padding:9px 10px;margin-bottom:7px;cursor:pointer;transition:border-color 160ms}
+.step:hover{border-color:var(--line-2)}
+.step.sel{border-color:var(--line-active)}
+.step-head{display:flex;align-items:center;gap:8px}
+.step-kind{font:10px var(--mono);color:var(--dim)}
+.step-title{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step-meta{margin-top:5px;font:10px var(--mono);color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
+.preview-banner{
+  border:1px dashed var(--line-2);border-radius:var(--r8);padding:8px 10px;margin-bottom:10px;
+  font:10.5px var(--mono);color:var(--mute);display:flex;align-items:center;gap:8px;
+}
+
+/* approval bar */
+.approval-bar{
+  border-top:1px solid var(--line);padding:9px 12px;background:var(--warn-bg);
+  display:flex;align-items:center;gap:9px;font:11px var(--mono);color:var(--warn);
+}
+.approval-bar .spacer{flex:1}
+.approval-bar .btn{height:26px;font-size:11px}
+
+/* ============================================================
+   7. Status bar
+   ============================================================ */
+.statusbar{
+  display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line);
+  background:var(--bg-1);font:10.5px var(--mono);color:var(--dim);overflow:hidden;
+}
+.sb{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.sb i{width:5px;height:5px;border-radius:50%;background:var(--sig)}
+.sb b{color:var(--mute);font-weight:400}
+.statusbar .spacer{flex:1}
+
+/* ============================================================
+   8. Modal / menu / toast
+   ============================================================ */
+.scrim{position:fixed;inset:0;background:rgba(3,5,6,.62);backdrop-filter:blur(3px);z-index:80}
+.modal{
+  position:fixed;z-index:90;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(660px,calc(100vw - 64px));max-height:calc(100vh - 96px);overflow:auto;
+  background:rgba(14,18,20,.94);border:1px solid var(--line-2);border-radius:var(--r12);
+  box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.05);
+  padding:18px 18px 14px;
+}
+.modal[hidden],.scrim[hidden]{display:none}
+.modal-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.risk-chip{
+  font:10px var(--mono);padding:2px 7px;border-radius:3px;border:1px solid var(--warn);
+  color:var(--warn);letter-spacing:.06em;text-transform:uppercase;
+}
+.risk-chip[data-r="safe"]{color:var(--add);border-color:rgba(123,224,138,.5)}
+.risk-chip[data-r="dangerous"]{color:var(--danger);border-color:rgba(255,92,92,.55);background:var(--danger-bg)}
+.ap-type{font:10px var(--mono);color:var(--dim)}
+#apTitle{margin:10px 0 0;font-size:17px;letter-spacing:-.02em;font-weight:600;width:100%}
+.ap-desc{margin:8px 0 10px;color:var(--mute);font-size:12.5px;line-height:1.65}
+.ap-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 0;font-size:11px}
+.ap-meta div{display:flex;flex-direction:column;gap:3px}
+.ap-meta dt{font:9.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.ap-meta dd{margin:0;font:10.5px var(--mono);color:var(--mute)}
+.modify{margin-top:12px;border-top:1px solid var(--line);padding-top:11px}
+.modify label{display:block;font:10px var(--mono);color:var(--dim);margin-bottom:6px}
+.modify textarea{
+  width:100%;resize:vertical;min-height:56px;border:1px solid var(--line);border-radius:var(--r4);
+  background:#0A0D0E;padding:8px 9px;font:11.5px/1.7 var(--mono);color:var(--text);
+}
+.modify textarea:focus{outline:none;border-color:var(--line-active)}
+.confirm{margin-top:12px;border:1px solid rgba(255,92,92,.35);background:var(--danger-bg);border-radius:var(--r8);padding:10px 11px}
+.confirm-title{margin:0;font:11.5px var(--mono);color:var(--danger);letter-spacing:.04em}
+.modal-status{margin:12px 0 0;font:10.5px var(--mono);color:var(--mute);min-height:15px}
+.modal-foot{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.modal-foot .kbd-hint{margin-left:auto;font:10px var(--mono);color:var(--dim)}
+.modal-foot[hidden],.confirm-foot[hidden],.modify[hidden],.confirm[hidden]{display:none}
+.confirm-foot{display:flex;gap:8px;margin-top:10px}
+
+.menu{
+  position:absolute;top:46px;right:10px;z-index:70;width:250px;
+  border:1px solid var(--line-2);border-radius:var(--r8);background:rgba(16,21,22,.98);
+  box-shadow:0 18px 50px rgba(0,0,0,.6);padding:6px;
+}
+.menu[hidden]{display:none}
+.menu-label{padding:6px 8px 4px;font:9.5px var(--mono);color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.menu-item{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 8px;
+  border-radius:var(--r4);font-size:12px;color:var(--text);
+}
+.menu-item:hover{background:rgba(255,255,255,.05)}
+.menu-item .k{margin-left:auto;font:10px var(--mono);color:var(--dim)}
+.menu-sep{height:1px;background:var(--line);margin:5px 0}
+.menu-item.on{color:var(--sig)}
+
+.toasts{position:fixed;right:16px;bottom:40px;z-index:95;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{
+  border:1px solid var(--line-2);border-left:2px solid var(--sig);border-radius:var(--r8);
+  background:rgba(16,21,22,.96);padding:9px 12px;font-size:12px;color:var(--text);
+  box-shadow:0 12px 36px rgba(0,0,0,.5);animation:toastIn 240ms var(--e-out) 1;
+  max-width:360px;
+}
+.toast[data-tone="danger"]{border-left-color:var(--danger)}
+.toast[data-tone="warn"]{border-left-color:var(--warn)}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.offline{
+  position:fixed;inset:0;z-index:85;display:grid;place-items:center;background:rgba(4,6,7,.78);
+  backdrop-filter:blur(2px);
+}
+.offline[hidden]{display:none}
+.offline-card{
+  width:min(420px,calc(100vw - 48px));border:1px solid rgba(255,92,92,.35);border-radius:var(--r12);
+  background:var(--bg-1);padding:20px;text-align:center;
+}
+.offline-card h3{margin:0 0 6px;font-size:16px;color:var(--danger)}
+.offline-card p{margin:0 0 14px;font-size:12px;color:var(--mute);line-height:1.7}
+
+.reconnect-banner{
+  position:absolute;left:0;right:0;top:0;z-index:20;padding:5px 14px;
+  font:10.5px var(--mono);color:var(--warn);background:var(--warn-bg);
+  border-bottom:1px solid rgba(255,200,87,.28);
+}
+.reconnect-banner[hidden]{display:none}
+
+/* 空态：唯一允许环境动效的位置 */
+.empty{position:relative;overflow:hidden}
+.empty::after{
+  content:"";position:absolute;left:0;right:0;top:0;height:80px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,var(--sig-soft),transparent);
+  animation:scan 7s var(--e-io) infinite;
+}
+@keyframes scan{0%{transform:translateY(-90px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateY(340px);opacity:0}}
+
+.skeleton{height:12px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.09),rgba(255,255,255,.05));background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ============================================================
+   9. Responsive（Electron 最小 1100：Inspector 转浮层）
+   ============================================================ */
+.inspector-toggle{display:none}
+@media (max-width:1439px){
+  .shell{grid-template-columns:256px minmax(0,1fr)}
+  .inspector{
+    position:fixed;top:56px;bottom:28px;right:0;width:400px;z-index:45;
+    border-left:1px solid var(--line-2);box-shadow:-24px 0 60px rgba(0,0,0,.6);
+    transform:translateX(calc(100% + 12px));transition:transform 320ms var(--e-out);
+  }
+  .inspector.is-open{transform:none}
+  .inspector-toggle{display:inline-flex}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition-duration:1ms!important}
+  .timeline{scroll-behavior:auto}
+  .empty::after{display:none}
+}
+/* ============================================================
+   v2 校订层：密度 / 配色 / 质感 / 动效
+   （后置覆盖，便于在原型阶段快速迭代；移植时以本层为准收敛 tokens）
+   ============================================================ */
+:root{
+  --bg-0:#080B0C; --bg-1:#0C1012; --bg-2:#121719; --bg-3:#171D1F;
+  --line:rgba(255,255,255,.085); --line-2:rgba(255,255,255,.15);
+  --line-active:rgba(198,255,61,.26);
+  --text:#E9EFEB; --mute:#97A29C; --dim:#7E8983;
+  --sig:#C6FF3D; --sig-press:#B7F02A; --sig-ink:#0A0E04;
+  --sig-soft:rgba(198,255,61,.10); --sig-line:rgba(198,255,61,.22);
+  --add:#87E39B; --add-bg:rgba(123,224,138,.085);
+  --del:#FF8A8A; --del-bg:rgba(255,92,92,.085);
+  --warn:#F5C15A; --warn-bg:rgba(245,193,90,.10);
+  --danger:#FF6B6B; --danger-bg:rgba(255,92,92,.10);
+  --e-snap:cubic-bezier(.2,.9,.2,1);
+  --r10:10px;
+}
+body{
+  background:
+    radial-gradient(900px 520px at 82% -6%, rgba(198,255,61,.028), transparent 62%),
+    radial-gradient(760px 480px at 4% 104%, rgba(96,148,126,.05), transparent 60%),
+    var(--bg-0);
+}
+::selection{background:rgba(198,255,61,.24);color:#0B0F04}
+
+/* —— 壳体与顶栏：52px、双层描边、极轻内高光 —— */
+.app{grid-template-rows:52px minmax(0,1fr) 28px}
+.topbar{
+  gap:12px;padding:0 12px;
+  background:linear-gradient(180deg,#0C1012,#0A0D0F);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 1px 0 rgba(0,0,0,.55);
+}
+.mark{width:24px;height:24px;border-radius:6px}
+.brand-name{font-size:12.5px}
+.brand-sub{font-size:10px}
+.chip{height:26px;padding:0 9px;background:linear-gradient(180deg,var(--bg-3),var(--bg-2))}
+.iconbtn,.conn{height:26px;padding:0 9px}
+.conn{background:linear-gradient(180deg,var(--bg-3),var(--bg-2))}
+.rail{background:linear-gradient(180deg,#0C1012,#090C0E)}
+.inspector{background:linear-gradient(180deg,#0C1012,#090C0E)}
+
+/* —— 任务列表：收紧行高，强化选中态左侧信号条 —— */
+.rail-head{padding:8px 8px 6px}
+.btn-new{height:32px;background:linear-gradient(180deg,var(--bg-3),var(--bg-2));font-size:11.5px}
+.filters{margin-top:6px}
+.filter{height:22px}
+.rail-list{padding:4px;scrollbar-gutter:stable}
+.task{padding:7px 9px;margin-bottom:1px;border-radius:7px}
+.task-title{font-size:12px}
+.task-meta{margin-top:4px;font-size:10px}
+.task.active{
+  background:linear-gradient(90deg,rgba(198,255,61,.09),rgba(198,255,61,.022));
+  border-color:rgba(198,255,61,.16);border-left-color:var(--sig);
+}
+.badge{height:15px;min-width:15px;font-size:9.5px}
+
+/* —— 主区：48px 头部、内容列宽上限 900、滚动投影 —— */
+.main-head{min-height:48px;padding:8px 14px;transition:box-shadow 200ms var(--e-out)}
+.main.is-scrolled .main-head{box-shadow:0 14px 26px -20px rgba(0,0,0,.95)}
+.task-h{font-size:13.5px}
+.timeline{
+  padding-top:12px;padding-bottom:20px;
+  padding-left:max(14px,calc((100% - 900px) / 2));
+  padding-right:max(14px,calc((100% - 900px) / 2));
+  scrollbar-gutter:stable;
+}
+.ev{grid-template-columns:54px minmax(0,1fr);gap:8px;padding-bottom:8px}
+.ev-rail::after{bottom:-8px}
+.ev-kind{font-size:9.5px;margin-bottom:4px}
+.card{
+  padding:10px 12px;border-radius:var(--r10);
+  background:linear-gradient(180deg,rgba(255,255,255,.016),transparent 55%),var(--bg-1);
+  transition:border-color 160ms var(--e-out),box-shadow 160ms var(--e-out);
+}
+.card:hover{box-shadow:0 10px 24px -18px rgba(0,0,0,.85)}
+.card-title{font-size:12.5px}
+.card-sub{margin-top:5px;line-height:1.55;font-size:11.5px}
+.stream{
+  padding:10px 12px;border-radius:var(--r10);
+  background:linear-gradient(180deg,rgba(255,255,255,.016),transparent 55%),var(--bg-1);
+}
+.stream-text{margin-top:6px;line-height:1.72}
+.stream-head,.stream-foot{font-size:9.5px}
+.cmd{padding:8px 10px;font-size:11.5px;border-radius:6px;background:#090C0E}
+.composer{
+  padding-top:8px;padding-bottom:10px;
+  padding-left:max(14px,calc((100% - 900px) / 2));
+  padding-right:max(14px,calc((100% - 900px) / 2));
+}
+.composer textarea{min-height:48px;padding:8px 10px;font-size:12.5px;background:#0A0E10}
+.composer-row{margin-top:6px;gap:8px}
+.sel{height:24px}
+.hint{font-size:9.5px}
+.btn{height:28px;padding:0 11px;font-size:11.5px;border-radius:6px;transition:transform 140ms var(--e-out),border-color 140ms var(--e-out),background 140ms var(--e-out),box-shadow 140ms var(--e-out),opacity 120ms}
+.btn:hover{box-shadow:0 4px 14px -10px rgba(0,0,0,.9)}
+.btn.primary{background:linear-gradient(180deg,#CBFA5E,#B9EF3D);border-color:#C6FF3D;color:var(--sig-ink);font-weight:600}
+.btn.primary:hover{background:linear-gradient(180deg,#D4FF74,#C2F84A);box-shadow:0 6px 16px -9px rgba(198,255,61,.4)}
+.btn.primary:active{background:linear-gradient(180deg,#B7F02A,#AEE827)}
+.btn.ghost{color:var(--mute);border-color:var(--line)}
+.btn.ghost:hover{color:var(--text);border-color:var(--line-2)}
+.plan-item{font-size:11px}
+.sys-row{padding:6px 9px;font-size:10.5px}
+
+/* —— Inspector：更紧凑的标签、可关闭浮层、更细的 Diff 行 —— */
+.tabs{padding:6px 6px 0;gap:2px}
+.tab{height:28px;padding:0 9px;font-size:10.5px}
+.inspector-body{padding:10px;scrollbar-gutter:stable}
+.tab-close{
+  display:none;margin-left:auto;margin-right:2px;width:22px;height:22px;border-radius:5px;
+  align-items:center;justify-content:center;color:var(--dim);font:14px var(--mono);
+}
+.tab-close:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.topo-node{padding:8px 9px;border-radius:7px}
+.topo-link{height:14px}
+.diff-head{gap:7px;margin-bottom:6px}
+.diff-scroll{border-radius:7px;background:#090C0E}
+.hunk-head{padding:4px 9px;font-size:10px;background:#0E1417;color:#E8C37C}
+.dline{
+  grid-template-columns:32px 32px 10px minmax(0,1fr) 24px;
+  min-height:20px;line-height:1.65;font-size:11.5px;
+  transition:background 120ms linear;
+}
+.dline .ln{font-size:9.5px;padding-right:6px}
+.add-comment{width:16px;height:16px;font-size:11px;border-radius:3px}
+.thread{margin:4px 6px 6px 78px;padding:7px 9px;border-radius:6px}
+.comment-form{margin:4px 6px 6px 78px;padding:7px 9px;border-radius:6px}
+.cmt{padding:8px 9px;margin-bottom:6px;border-radius:7px}
+.step{padding:8px 9px;margin-bottom:6px;border-radius:7px}
+.approval-bar{
+  padding:7px 10px;font-size:10.5px;
+  background:linear-gradient(90deg,rgba(245,193,90,.10),rgba(245,193,90,.025));
+  border-top:1px solid rgba(245,193,90,.22);
+}
+.statusbar{padding:0 12px;gap:12px;font-size:10.5px}
+
+/* —— 浮层：入场曲线统一，等待回写用走带进度表达 —— */
+.scrim{animation:fadeIn 180ms var(--e-out)}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{
+  animation:modalIn 240ms var(--e-out);
+  padding:16px 16px 12px;
+  background:linear-gradient(180deg,rgba(17,22,24,.96),rgba(11,15,17,.97));
+  box-shadow:0 28px 80px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.05);
+}
+@keyframes modalIn{
+  from{opacity:0;transform:translate(-50%,-48.5%) scale(.986)}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1)}
+}
+#apTitle{font-size:16px;margin-top:8px}
+.ap-desc{margin:7px 0 9px;line-height:1.6;font-size:12px}
+.ap-meta{margin-top:10px}
+.ack-bar{height:2px;margin-top:10px;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden;position:relative}
+.ack-bar[hidden]{display:none}
+.ack-bar i{position:absolute;top:0;bottom:0;width:34%;border-radius:2px;background:var(--sig);animation:ack 1.05s var(--e-io) infinite}
+@keyframes ack{0%{left:-34%}100%{left:100%}}
+.modal-status{margin-top:8px}
+.modal[aria-busy="true"] .modal-status{color:var(--warn)}
+.modal[aria-busy="true"] #apApprove{opacity:.5}
+.toast{
+  animation:toastIn 220ms var(--e-snap) 1;
+  background:linear-gradient(180deg,rgba(18,24,26,.98),rgba(12,16,18,.98));
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+.menu{animation:menuIn 160ms var(--e-out);background:linear-gradient(180deg,rgba(18,24,26,.99),rgba(13,17,19,.99))}
+@keyframes menuIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+/* —— 窄窗：浮层收窄并给关闭入口，避免整块盖住主区 —— */
+@media (max-width:1439px){
+  .inspector{top:52px;bottom:28px;width:min(400px,42vw)}
+  .tab-close{display:inline-flex}
+}
+@media (prefers-reduced-motion:reduce){
+  .ack-bar i{animation:none;left:0;width:100%;opacity:.35}
+  .scrim,.modal,.menu,.toast{animation:none}
+}
+
+/* —— 细节修正 —— */
+[hidden]{display:none!important}
+.ev-kind{color:var(--mute)}
+.stream-end{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font:10px var(--mono);color:var(--dim)}
+.stream-end::before,.stream-end::after{content:"";height:1px;flex:1;background:var(--line)}
+.stream-wait{display:flex;align-items:center;gap:8px;margin:10px 0 2px 62px;font:10px var(--mono);color:var(--dim)}
+.stream-wait i{width:5px;height:5px;border-radius:50%;background:var(--sig);animation:pulse 1.4s var(--e-io) infinite}
+.topo-node .tn-dot{width:5px;height:5px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.topo-node[data-status="running"] .tn-dot{background:var(--sig);box-shadow:0 0 8px rgba(198,255,61,.55)}
+.topo-node[data-status="paused"] .tn-dot{background:var(--warn)}
+.topo-node[data-status="failed"] .tn-dot{background:var(--danger)}
+.topo-node[data-status="completed"] .tn-dot{background:var(--add)}
+.composer .btn.primary{
+  background:rgba(198,255,61,.12);border-color:rgba(198,255,61,.38);color:var(--sig);
+  box-shadow:none;font-weight:500;
+}
+.composer .btn.primary:hover{background:rgba(198,255,61,.2);box-shadow:inset 0 0 0 1px rgba(198,255,61,.22)}
+.composer .btn.primary:active{background:rgba(198,255,61,.26)}
+@media (min-width:1440px){ .inspector-toggle{display:none!important} }
+</style>
+</head>
+<body>
+<div class="sr" id="announcer" role="status" aria-live="polite"></div>
+
+<div class="app">
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="brand-name">AGENT·CORE</span>
+      <span class="brand-sub">LOCAL AGENT CONSOLE</span>
+    </div>
+    <div class="chip" title="Core 启动时绑定的工作区"><span class="mono">WS</span><b>g:/agent-demo</b></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" disabled title="P1：命令面板">⌘K 搜索</button>
+    <button class="iconbtn inspector-toggle" id="inspectorToggle" type="button">Inspector</button>
+    <button class="conn" id="connBtn" data-state="ready" type="button" aria-haspopup="menu" aria-expanded="false">
+      <i aria-hidden="true"></i><span id="connLabel">ready</span>
+    </button>
+
+    <!-- 原型控制菜单 -->
+    <div class="menu" id="devMenu" role="menu" hidden>
+      <div class="menu-label">连接状态机</div>
+      <button class="menu-item" data-action="sim-crash" role="menuitem">模拟 Core 崩溃<span class="k">crashed</span></button>
+      <button class="menu-item" data-action="sim-restart" role="menuitem">模拟重连<span class="k">restarting</span></button>
+      <button class="menu-item" data-action="sim-ready" role="menuitem">恢复为 ready<span class="k">ready</span></button>
+      <div class="menu-sep"></div>
+      <div class="menu-label">审批场景</div>
+      <button class="menu-item" data-action="toggle-risk" role="menuitem" id="riskToggle">下一次审批设为高危<span class="k">dangerous</span></button>
+      <button class="menu-item" data-action="toggle-slow" role="menuitem" id="slowToggle">Core 慢回写（6s）<span class="k">timeout</span></button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-action="replay-demo" role="menuitem">重放演示任务<span class="k">↻</span></button>
+    </div>
+  </header>
+
+  <!-- Shell -->
+  <div class="shell">
+    <!-- Rail -->
+    <aside class="rail" aria-label="任务列表">
+      <div class="rail-head">
+        <button class="btn-new" id="btnNew" type="button">+ 新建任务 <kbd>⌘N</kbd></button>
+        <div class="filters" role="group" aria-label="状态过滤">
+          <button class="filter active" data-filter="all" type="button">全部</button>
+          <button class="filter" data-filter="active" type="button">进行中</button>
+          <button class="filter" data-filter="approval" type="button">待审批</button>
+        </div>
+      </div>
+      <div class="rail-list" id="railList"></div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <div class="reconnect-banner" id="reconnectBanner" hidden>连接中断 · 正在重连（第 <span id="reconnectN">1</span> 次）· 输入已禁用</div>
+      <div class="main-head">
+        <div class="mh-left">
+          <span class="task-h" id="mhTitle">—</span>
+          <span class="pill" id="mhPill" data-s="queued"><i class="dot" data-s="queued"></i><span>queued</span></span>
+          <span class="badges" id="mhBadges"></span>
+        </div>
+        <div class="mh-actions">
+          <button class="iconbtn" data-action="pause" type="button" id="btnPause">暂停</button>
+          <button class="iconbtn" data-action="cancel" type="button">取消</button>
+          <button class="iconbtn" data-action="rerun" type="button" id="btnRerun" disabled>重跑</button>
+        </div>
+      </div>
+
+      <div class="timeline" id="timeline" role="log" aria-label="任务时间线"></div>
+
+      <div class="composer">
+        <label class="sr" for="composerInput">新建任务</label>
+        <textarea id="composerInput" rows="2" placeholder="描述一个新任务，例如：把 session TTL 改成环境变量并补 scope 断言"></textarea>
+        <div class="composer-row">
+          <select class="sel" id="modelSel" aria-label="模型路由">
+            <option value="claude-sonnet-4.5">claude-sonnet-4.5 · code</option>
+            <option value="gpt-4o-mini">gpt-4o-mini · cheap</option>
+            <option value="mock-reasoner">mock-reasoner · mock</option>
+          </select>
+          <span class="hint">Enter 发送 · Shift+Enter 换行 · 权限策略 ask</span>
+          <span class="spacer"></span>
+          <button class="btn primary" id="btnSend" type="button">发送 ↵</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Inspector -->
+    <aside class="inspector" id="inspector" aria-label="检查器">
+      <div class="tabs" role="tablist" aria-label="检查器标签">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="topo" type="button">拓扑</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="diff" type="button">Diff<span class="dot-new" id="diffNew" hidden></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="review" type="button">审查<span class="cnt" id="reviewCnt" hidden>0</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="steps" type="button">步骤</button>
+        <button class="tab-close" id="inspectorClose" type="button" aria-label="关闭检查器">×</button>
+      </div>
+      <div class="inspector-body" id="inspectorBody">
+        <div class="pane active" data-pane="topo" id="paneTopo"></div>
+        <div class="pane" data-pane="diff" id="paneDiff"></div>
+        <div class="pane" data-pane="review" id="paneReview"></div>
+        <div class="pane" data-pane="steps" id="paneSteps"></div>
+      </div>
+      <div class="approval-bar" id="approvalBar" hidden>
+        <span>等待决策 · <b id="barCount">1</b> 项</span>
+        <span class="spacer"></span>
+        <button class="btn" data-action="view-approval" type="button">查看审批</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Status bar -->
+  <footer class="statusbar">
+    <span class="sb"><i></i>事件流 <b>LIVE</b></span>
+    <span class="sb">seq <b id="sbSeq">0000</b></span>
+    <span class="sb">断线重连 <b id="sbReconnect">0</b></span>
+    <span class="spacer"></span>
+    <span class="sb">模型 <b id="sbModel">claude-sonnet-4.5</b></span>
+    <span class="sb">用量 <b id="sbTokens">0 tok</b></span>
+    <span class="sb">core <b>0.1.0</b></span>
+  </footer>
+</div>
+
+<!-- 审批模态 -->
+<div class="scrim" id="scrim" hidden></div>
+<section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="apTitle" hidden>
+  <div class="modal-head">
+    <span class="risk-chip" id="apRisk" data-r="moderate">moderate</span>
+    <span class="ap-type" id="apType">shell_exec</span>
+  </div>
+  <h2 id="apTitle">允许执行命令？</h2>
+  <p class="ap-desc" id="apDesc"></p>
+  <pre class="cmd" id="apCmd"></pre>
+  <dl class="ap-meta">
+    <div><dt>policy</dt><dd id="apPolicy">ask</dd></div>
+    <div><dt>pause_id</dt><dd id="apPause">—</dd></div>
+    <div><dt>来源节点</dt><dd id="apNode">—</dd></div>
+  </dl>
+  <div class="modify" id="apModify" hidden>
+    <label for="apCmdInput">修改后的参数（批准后按此执行）</label>
+    <textarea id="apCmdInput" spellcheck="false" rows="3"></textarea>
+    <p class="hint" style="margin:6px 0 0">原型：对应 rpc.resume_node 的 modified_action</p>
+  </div>
+  <div class="confirm" id="apConfirm" hidden>
+    <p class="confirm-title">高危操作 · 二次确认</p>
+    <p class="hint" style="margin:6px 0 0">该动作风险等级为 dangerous，批准后立即落盘并写入审计记录，无法撤销。</p>
+  </div>
+  <div class="ack-bar" id="apAckBar" hidden><i></i></div>
+  <p class="modal-status" id="apStatus" aria-live="assertive">等待决策 · pause_id 已生成</p>
+  <div class="modal-foot" id="apFoot">
+    <button class="btn primary" id="apApprove" type="button">批准 <kbd>⌘⏎</kbd></button>
+    <button class="btn" id="apDeny" type="button">拒绝</button>
+    <button class="btn ghost" id="apModifyBtn" type="button">修改参数</button>
+    <span class="kbd-hint">Esc 收起（保持等待）</span>
+  </div>
+  <div class="confirm-foot" id="apConfirmFoot" hidden>
+    <button class="btn danger" id="apConfirmGo" type="button">确认批准高危操作</button>
+    <button class="btn ghost" id="apConfirmBack" type="button">返回</button>
+  </div>
+</section>
+
+<div class="offline" id="offline" hidden>
+  <div class="offline-card">
+    <h3>Core 已断开</h3>
+    <p>连接状态为 crashed。在途任务会被标记为 failed(CORE_RESTARTED)，重启后可用 events.replay 补齐事件。</p>
+    <button class="btn primary" data-action="sim-restart" type="button">重启 Core</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict'
+
+  /* ==========================================================
+     0. 工具
+     ========================================================== */
+  const $ = (s, r = document) => r.querySelector(s)
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s))
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const rid = () => Math.random().toString(36).slice(2, 8)
+  const fmtTime = (ts) => new Date(ts).toLocaleTimeString('zh-CN', { hour12: false })
+  const fmtTok = (n) => (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n))
+  const rel = (ts) => {
+    const d = Math.max(0, Date.now() - ts)
+    if (d < 60e3) return '刚刚'
+    if (d < 3600e3) return Math.floor(d / 60e3) + ' 分钟前'
+    return Math.floor(d / 3600e3) + ' 小时前'
+  }
+
+  const state = {
+    tasks: [], activeId: null,
+    connection: 'ready', reconnect: 0, ackDelay: 700,
+    filter: 'all', tab: 'topo', commentFilter: 'open',
+    eventsTotal: 0, forceDangerous: false, slowAck: false,
+    commentDraft: null, modalApproval: null, ackTimer: null,
+    stepPreview: null, tokens: 0
+  }
+
+  const timelineEl = $('#timeline')
+  const railEl = $('#railList')
+  const announcer = $('#announcer')
+
+  function announce(text) {
+    announcer.textContent = text
+  }
+
+  function toast(text, tone = 'ok') {
+    const t = document.createElement('div')
+    t.className = 'toast'
+    t.dataset.tone = tone
+    t.textContent = text
+    $('#toasts').appendChild(t)
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 200ms'; setTimeout(() => t.remove(), 220) }, 3600)
+  }
+
+  /* ==========================================================
+     1. 任务与事件模型
+     ========================================================== */
+  function createTask(title, prompt) {
+    const t = {
+      id: 't_' + rid(),
+      title,
+      prompt,
+      status: 'queued',
+      seq: 0,
+      events: [],
+      nodes: [],
+      artifacts: [],
+      approvals: [],
+      pendingApproval: null,
+      activeArtifactId: null,
+      model: $('#modelSel').value,
+      updatedAt: Date.now(),
+      runId: 0,
+      cancelled: false,
+      paused: false,
+      tokens: 0,
+      _streamEls: null
+    }
+    state.tasks.unshift(t)
+    return t
+  }
+
+  function activeTask() { return state.tasks.find((t) => t.id === state.activeId) || null }
+
+  function setTaskStatus(task, status) {
+    task.status = status
+    task.updatedAt = Date.now()
+    renderRail()
+    if (state.activeId === task.id) renderHeader(task)
+    renderTimelineTail(task)
+    updateComposerState()
+  }
+
+  /** 时间线尾部状态：运行中显示“等待事件”，终态显示“已同步到 seq”。 */
+  function renderTimelineTail(task) {
+    if (state.activeId !== task.id) return
+    timelineEl.querySelectorAll('.stream-end,.stream-wait').forEach((n) => n.remove())
+    if (!task.events.length) return
+    const el = document.createElement('div')
+    if (['completed', 'failed', 'cancelled'].includes(task.status)) {
+      el.className = 'stream-end'
+      el.textContent = '已同步至 seq ' + String(task.seq).padStart(4, '0')
+    } else {
+      el.className = 'stream-wait'
+      el.innerHTML = '<i></i>等待下一个事件 · ' + task.status
+    }
+    timelineEl.appendChild(el)
+  }
+
+  function computeBadges(task) {
+    const comments = task.artifacts.reduce((n, a) => n + a.comments.filter((c) => c.status === 'open').length, 0)
+    return {
+      approvals: task.pendingApproval ? 1 : 0,
+      comments,
+      artifacts: task.artifacts.length,
+      failed: task.status === 'failed' ? 1 : 0
+    }
+  }
+
+  function emit(task, kind, node, payload, extra = {}) {
+    const ev = {
+      id: 'evt_' + String(++state.eventsTotal).padStart(4, '0'),
+      seq: ++task.seq,
+      kind,
+      ts: Date.now(),
+      nodeId: node ? node.node_id : null,
+      nodeType: node ? node.node_type : null,
+      status: node ? node.status : 'running',
+      payload,
+      ...extra
+    }
+    task.events.push(ev)
+    task.updatedAt = ev.ts
+    if (state.activeId === task.id) {
+      if (kind === 'node.output.delta') renderDelta(task, ev)
+      else appendEventCard(task, ev, true)
+      renderTimelineTail(task)
+    }
+    // 节点状态变化必须同步拓扑与步骤树，否则面板会停在旧状态
+    if (kind !== 'node.output.delta' && kind !== 'plan.updated' && kind !== 'artifact.updated') {
+      renderTopo()
+      renderSteps()
+    }
+    renderRail()
+    updateStatusbar()
+    return ev
+  }
+
+  function mkNode(task, type, title) {
+    const n = { node_id: 'n_' + rid(), node_type: type, title, status: 'running' }
+    task.nodes.push(n)
+    renderTopo()
+    renderSteps()
+    return n
+  }
+
+  /* ==========================================================
+     2. Rail / Header / Statusbar
+     ========================================================== */
+  function renderRail() {
+    const list = state.tasks.filter((t) => {
+      if (state.filter === 'active') return ['planning', 'running', 'paused'].includes(t.status)
+      if (state.filter === 'approval') return t.status === 'waiting_approval'
+      return true
+    })
+    railEl.innerHTML = ''
+    for (const t of list) {
+      const b = computeBadges(t)
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'task' + (t.id === state.activeId ? ' active' : '')
+      btn.dataset.task = t.id
+      btn.innerHTML =
+        '<div class="task-top">' +
+        '<span class="dot" data-s="' + t.status + '" aria-hidden="true"></span>' +
+        '<span class="task-title">' + esc(t.title) + '</span>' +
+        '<span class="badges">' +
+        (b.approvals ? '<span class="badge amber" title="待审批">' + b.approvals + '</span>' : '') +
+        (b.comments ? '<span class="badge mute" title="未解决评论">' + b.comments + '</span>' : '') +
+        (b.failed ? '<span class="badge red" title="失败">!</span>' : '') +
+        '</span></div>' +
+        '<div class="task-meta"><span>' + t.status + '</span><span>·</span><span>' + rel(t.updatedAt) + '</span></div>'
+      railEl.appendChild(btn)
+    }
+    if (!list.length) {
+      const p = document.createElement('p')
+      p.className = 'hint'
+      p.style.padding = '18px 8px'
+      p.textContent = '该过滤条件下没有任务'
+      railEl.appendChild(p)
+    }
+  }
+
+  function renderHeader(task) {
+    $('#mhTitle').textContent = task.title
+    const pill = $('#mhPill')
+    pill.dataset.s = task.status
+    pill.innerHTML = '<i class="dot" data-s="' + task.status + '"></i><span>' + task.status + '</span>'
+    const b = computeBadges(task)
+    $('#mhBadges').innerHTML =
+      (b.approvals ? '<span class="badge amber">待审批 ' + b.approvals + '</span>' : '') +
+      (b.comments ? '<span class="badge mute">评论 ' + b.comments + '</span>' : '') +
+      (b.artifacts ? '<span class="badge mute">产物 ' + b.artifacts + '</span>' : '')
+    $('#btnPause').textContent = task.status === 'paused' ? '继续' : '暂停'
+    $('#btnPause').disabled = !['running', 'planning', 'paused'].includes(task.status)
+    $('#btnRerun').disabled = !['completed', 'failed', 'cancelled'].includes(task.status)
+  }
+
+  function updateStatusbar() {
+    const t = activeTask()
+    $('#sbSeq').textContent = String(t ? t.seq : 0).padStart(4, '0')
+    $('#sbReconnect').textContent = String(state.reconnect)
+    $('#sbModel').textContent = t ? t.model : $('#modelSel').value
+    state.tokens = state.tasks.reduce((n, x) => n + x.tokens, 0)
+    $('#sbTokens').textContent = fmtTok(state.tokens) + ' tok'
+  }
+
+  function updateComposerState() {
+    const ready = state.connection === 'ready'
+    $('#btnSend').disabled = !ready
+    $('#composerInput').disabled = !ready
+    $('#btnNew').disabled = !ready
+  }
+
+  /* ==========================================================
+     3. 时间线渲染
+     ========================================================== */
+  function evFrame(ev, tone, inner) {
+    return '<div class="ev" data-tone="' + tone + '" data-node="' + (ev.nodeId || '') + '">' +
+      '<div class="ev-rail"><span class="ev-dot"></span><time>' + fmtTime(ev.ts) + '</time></div>' +
+      '<div class="ev-body"><div class="ev-kind mono">' + ev.kind +
+      (ev.nodeType ? ' <b>· ' + ev.nodeType + '</b>' : '') + '</div>' + inner + '</div></div>'
+  }
+
+  function planHtml(items) {
+    const icon = { running: '▸', completed: '✓', pending: '·', failed: '✕' }
+    return '<div class="plan">' + items.map((i) =>
+      '<div class="plan-item" data-s="' + i.status + '"><i>' + (icon[i.status] || '·') + '</i>' + esc(i.title) + '</div>'
+    ).join('') + '</div>'
+  }
+
+  function eventHtml(task, ev) {
+    const p = ev.payload || {}
+    switch (ev.kind) {
+      case 'node.created':
+        return evFrame(ev, 'run',
+          '<div class="card"><div class="card-head">' +
+          '<span class="type-chip">' + esc(ev.nodeType || 'node') + '</span>' +
+          '<span class="card-title">' + esc(p.title || '') + '</span>' +
+          (p.model ? '<span class="model-badge">' + esc(p.model) + '</span>' : '') +
+          '</div>' + (p.summary ? '<p class="card-sub">' + esc(p.summary) + '</p>' : '') + '</div>')
+
+      case 'plan.updated': {
+        // 协议里的载荷是 { plan: PlanDocument }，同时兼容旧的 { items }
+        const items = (p.plan && p.plan.items) || p.items || []
+        return evFrame(ev, 'run', '<div class="card"><div class="card-head"><span class="type-chip">plan</span>' +
+          '<span class="card-title">执行计划</span><span class="model-badge">' + items.filter((i) => i.status === 'completed').length + '/' + items.length + '</span></div>' +
+          planHtml(items) + '</div>')
+      }
+
+      case 'tool.call.requested':
+        return evFrame(ev, 'run', '<pre class="cmd"><span class="p">$ </span>' + esc(p.command) + '</pre>')
+
+      case 'tool.call.completed':
+        return evFrame(ev, 'ok',
+          '<div class="sys-row" data-tone="ok"><span>✓</span><span class="grow">' +
+          esc(p.summary || '工具调用完成') + '</span><span class="mono">' + (p.duration_ms || 0) + 'ms</span></div>')
+
+      case 'node.paused':
+        return evFrame(ev, 'warn',
+          '<div class="sys-row" data-tone="warn"><span>⏸</span><span class="grow">等待审批 · ' +
+          esc(p.action ? p.action.action_type : '') + '</span>' +
+          '<a class="link-btn" href="#" data-action="view-approval">查看</a></div>')
+
+      case 'node.resumed':
+        return evFrame(ev, 'ok',
+          '<div class="sys-row" data-tone="ok"><span>▶</span><span class="grow">已恢复执行 · ' +
+          esc(p.action === 'modify' ? '按修改后的参数放行' : '批准') + '</span>' +
+          '<span class="mono">' + esc(p.pause_id || '') + '</span></div>')
+
+      case 'node.completed':
+        return evFrame(ev, 'ok',
+          '<div class="sys-row"><span>✓</span><span class="grow">' + esc(p.summary || '节点完成') + '</span>' +
+          (p.duration_ms ? '<span class="mono">' + p.duration_ms + 'ms</span>' : '') +
+          (p.usage ? '<span class="mono">' + fmtTok(p.usage.input_tokens + p.usage.output_tokens) + ' tok</span>' : '') +
+          '</div>')
+
+      case 'node.failed':
+        return evFrame(ev, 'bad',
+          '<div class="err-card"><div class="err-code">' + esc(p.error ? p.error.code : 'ERROR') + '</div>' +
+          '<p class="err-msg">' + esc(p.error ? p.error.message : '节点失败') + '</p>' +
+          '<div class="err-actions"><button class="btn ghost" data-action="rerun" type="button">重试</button></div></div>')
+
+      case 'node.cancelled':
+        return evFrame(ev, 'bad',
+          '<div class="sys-row" data-tone="bad"><span>✕</span><span class="grow">已取消 · ' + esc(p.reason || '用户取消') + '</span></div>')
+
+      case 'review.completed':
+        return evFrame(ev, 'ok',
+          '<div class="card"><div class="card-head"><span class="type-chip">review</span>' +
+          '<span class="card-title">审查结论 · ' + esc(p.verdict || 'pass') + '</span></div>' +
+          '<p class="card-sub">' + esc(p.summary || '') + '</p>' + planHtml((p.findings || []).map((f) => ({ title: f, status: 'completed' }))) +
+          '</div>')
+
+      case 'artifact.published':
+      case 'artifact.updated': {
+        const a = p.artifact
+        if (!a) return evFrame(ev, 'run', '')
+        const stats = a.stats || { additions: 0, deletions: 0 }
+        return evFrame(ev, 'run',
+          '<div class="card"><div class="art-card">' +
+          '<span class="art-file mono">' + esc(a.file) + '</span>' +
+          '<span class="stat-add">+' + stats.additions + '</span>' +
+          '<span class="stat-del">−' + stats.deletions + '</span>' +
+          '<span class="rev-chip" data-s="' + a.reviewStatus + '">rev ' + a.revision + ' · ' + a.reviewStatus + '</span>' +
+          '<span class="spacer"></span>' +
+          '<button class="btn ghost" data-action="open-diff" type="button">打开 Diff</button>' +
+          '</div></div>')
+      }
+
+      case 'checkpoint.created':
+        return evFrame(ev, 'ok',
+          '<div class="sys-row"><span>◆</span><span class="grow">检查点已创建</span>' +
+          '<span class="mono">' + esc(p.snapshot ? p.snapshot.hash : '') + '</span></div>')
+
+      default:
+        return evFrame(ev, 'run', '<div class="card"><p class="card-sub">' + esc(ev.kind) + '</p></div>')
+    }
+  }
+
+  /** 首个事件到达后移除空态占位与旧尾部提示，保证事件顺序正确。 */
+  function clearTimelinePlaceholder() {
+    const empty = timelineEl.querySelector('.pane-empty')
+    if (empty) empty.remove()
+    timelineEl.querySelectorAll('.stream-end,.stream-wait').forEach((n) => n.remove())
+  }
+
+  function appendEventCard(task, ev, animate) {
+    clearTimelinePlaceholder()
+    const tpl = document.createElement('template')
+    tpl.innerHTML = eventHtml(task, ev).trim()
+    const node = tpl.content.firstElementChild
+    if (!node) return
+    if (!animate || RM || state.noAnim) node.style.animation = 'none'
+    else {
+      node.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' })
+    }
+    timelineEl.appendChild(node)
+    maybeFollow()
+    if (ev.kind === 'node.paused') {
+      const a = task.pendingApproval
+      const who = a && a.action ? a.action.action_type : ''
+      announce('审批请求：' + who + '，等待你的决定')
+    }
+    if (ev.kind === 'node.failed') announce('节点失败：' + (ev.payload.error ? ev.payload.error.code : ''))
+  }
+
+  function renderDelta(task, ev) {
+    const p = ev.payload || {}
+    if (!p.message_id) return
+    clearTimelinePlaceholder()
+    if (!task._streamEls) task._streamEls = new Map()
+    let s = task._streamEls.get(p.message_id)
+    if (!s) {
+      const tpl = document.createElement('template')
+      tpl.innerHTML = evFrame(ev, 'run',
+        '<div class="stream" data-msg="' + esc(p.message_id) + '">' +
+        '<div class="stream-head mono"><span>' + esc(p.stream || 'assistant') + '</span>' +
+        '<span>·</span><span class="sid">' + esc(p.message_id) + '</span></div>' +
+        '<div class="stream-text"></div>' +
+        '<div class="stream-foot"><span class="chunks">0 chunks</span><span class="phi"></span>' +
+        '<span class="cursor"></span></div></div>').trim()
+      const node = tpl.content.firstElementChild
+      timelineEl.appendChild(node)
+      s = { seen: new Set(), el: node, text: '', count: 0, lastIndex: -1 }
+      task._streamEls.set(p.message_id, s)
+    }
+    // 去重：同一 message_id 下 chunk_index 只接受一次
+    if (typeof p.chunk_index === 'number') {
+      if (s.seen.has(p.chunk_index)) return
+      s.seen.add(p.chunk_index)
+    }
+    s.count += 1
+    s.text += p.delta || ''
+    const textEl = s.el.querySelector('.stream-text')
+    if (textEl) textEl.textContent = s.text
+    const chunks = s.el.querySelector('.chunks')
+    if (chunks) chunks.textContent = s.count + ' chunks'
+    if (p.done) {
+      s.el.classList.add('done')
+      const cur = s.el.querySelector('.cursor')
+      if (cur) cur.remove()
+    }
+    maybeFollow()
+  }
+
+  function maybeFollow() {
+    const nearBottom = timelineEl.scrollHeight - timelineEl.scrollTop - timelineEl.clientHeight < 90
+    if (nearBottom && state.follow !== false) timelineEl.scrollTop = timelineEl.scrollHeight
+  }
+
+  function rebuildTimeline(task) {
+    timelineEl.innerHTML = ''
+    task._streamEls = new Map()
+    if (!task.events.length) {
+      timelineEl.innerHTML =
+        '<div class="pane-empty empty" style="min-height:320px"><strong>等待任务开始</strong>' +
+        '<p>提交任务后，这里会按 event.topology 的顺序出现节点、流式输出与产物卡片。</p></div>'
+      return
+    }
+    for (const ev of task.events) {
+      if (ev.kind === 'node.output.delta') renderDelta(task, ev)
+      else {
+        const tpl = document.createElement('template')
+        tpl.innerHTML = eventHtml(task, ev).trim()
+        const node = tpl.content.firstElementChild
+        if (node) timelineEl.appendChild(node)
+      }
+    }
+    renderTimelineTail(task)
+    requestAnimationFrame(() => { timelineEl.scrollTop = timelineEl.scrollHeight })
+  }
+
+  /* ==========================================================
+     4. Inspector：拓扑 / Diff / 审查 / 步骤
+     ========================================================== */
+  function renderTopo() {
+    const task = activeTask()
+    const pane = $('#paneTopo')
+    if (!task) { pane.innerHTML = ''; return }
+    if (!task.nodes.length) {
+      pane.innerHTML = '<div class="pane-empty"><strong>还没有节点</strong><p>node.created 到达后会在这里生成拓扑。</p></div>'
+      return
+    }
+    let html = '<div class="topo-branch"><span class="chip mono">branch · main</span><span>' + task.nodes.length + ' 个节点</span></div>'
+    task.nodes.forEach((n, i) => {
+      html += '<div class="topo-node" data-status="' + n.status + '" data-node="' + n.node_id + '" role="button" tabindex="0">' +
+        '<span class="tn-dot"></span>' +
+        '<span class="tn-type">' + esc(n.node_type) + '</span>' +
+        '<span class="tn-title">' + esc(n.title) + '</span>' +
+        '<span class="tn-state">' + n.status + '</span></div>'
+      if (i < task.nodes.length - 1) {
+        html += '<div class="topo-link' + (n.status === 'running' ? ' active' : '') + '"></div>'
+      }
+    })
+    pane.innerHTML = html
+  }
+
+  function renderSteps() {
+    const task = activeTask()
+    const pane = $('#paneSteps')
+    if (!task) { pane.innerHTML = ''; return }
+    if (!task.nodes.length) {
+      pane.innerHTML = '<div class="pane-empty"><strong>步骤树为空</strong><p>每个节点完成后会写入 state_snapshot_hash。</p></div>'
+      return
+    }
+    let html = ''
+    if (state.stepPreview) {
+      html += '<div class="preview-banner"><span>只读预览</span><span>·</span><span>sha:' +
+        esc(state.stepPreview) + '</span><span class="spacer" style="flex:1"></span>' +
+        '<button class="btn ghost" disabled title="P1：需要 step.fork">从此分叉</button></div>'
+    }
+    html += task.nodes.map((n, i) =>
+      '<div class="step' + (state.stepPreview === n.node_id ? ' sel' : '') + '" data-step="' + n.node_id + '" role="button" tabindex="0">' +
+      '<div class="step-head"><span class="step-kind">' + String(i + 1).padStart(2, '0') + ' · ' + esc(n.node_type) + '</span>' +
+      '<span class="step-title">' + esc(n.title) + '</span><span class="rev-chip" data-s="' + (n.status === 'completed' ? 'approved' : '') + '">' + n.status + '</span></div>' +
+      '<div class="step-meta"><span>step_' + esc(n.node_id.slice(2)) + '</span><span>snapshot sha:' + esc(n.node_id.slice(-4)) + '</span></div>' +
+      '</div>').join('')
+    pane.innerHTML = html
+  }
+
+  function lineIdOf(l) { return l.kind === 'del' ? 'old:' + l.old : 'new:' + l.neu }
+  function lineNoOf(l) { return l.kind === 'del' ? l.old : l.neu }
+
+  function findArtifact(task) {
+    if (!task) return null
+    return task.artifacts.find((a) => a.artifact_id === task.activeArtifactId) || task.artifacts[0] || null
+  }
+
+  function renderDiff() {
+    const pane = $('#paneDiff')
+    const task = activeTask()
+    const art = findArtifact(task)
+    if (!art) {
+      pane.innerHTML = '<div class="pane-empty"><strong>还没有产物</strong><p>artifact.published 之后，这里会给出带行号的 hunk、可评论的行与审查动作。</p></div>'
+      return
+    }
+    let html = '<div class="diff-head"><span class="file">' + esc(art.file) + '</span>' +
+      '<span class="stat-add">+' + art.stats.additions + '</span>' +
+      '<span class="stat-del">−' + art.stats.deletions + '</span>' +
+      '<span class="rev-chip" data-s="' + art.reviewStatus + '">rev ' + art.revision + ' · ' + art.reviewStatus + '</span></div>'
+
+    html += '<div class="diff-scroll">'
+    for (const hunk of art.hunks) {
+      html += '<div class="hunk-head">' + esc(hunk.header) + '</div>'
+      for (const l of hunk.lines) {
+        const id = lineIdOf(l)
+        const commented = art.comments.some((c) => c.lineId === id && c.status === 'open')
+        html += '<div class="dline ' + l.kind + (commented ? ' commented' : '') + '" data-line="' + esc(id) + '">' +
+          '<span class="ln">' + (l.old == null ? '' : l.old) + '</span>' +
+          '<span class="ln">' + (l.neu == null ? '' : l.neu) + '</span>' +
+          '<span class="mk">' + (l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : '') + '</span>' +
+          '<span class="code">' + esc(l.text) + '</span>' +
+          '<button class="add-comment" data-action="add-comment" data-line="' + esc(id) + '" title="添加行级评论" aria-label="在第 ' + lineNoOf(l) + ' 行添加评论">+</button>' +
+          '</div>'
+        if (state.commentDraft === id) {
+          html += '<div class="comment-form" data-form="' + esc(id) + '">' +
+            '<textarea id="cfInput" placeholder="描述问题或建议（会锚定到 ' + esc(art.file) + ':' + lineNoOf(l) + '）"></textarea>' +
+            '<div class="comment-form-row">' +
+            '<select class="sel" id="cfSev"><option value="note">note</option><option value="issue" selected>issue</option><option value="blocker">blocker</option></select>' +
+            '<span class="hint">锚点 ' + esc(id) + '</span><span class="spacer" style="flex:1"></span>' +
+            '<button class="btn ghost" data-action="cancel-comment" type="button">取消</button>' +
+            '<button class="btn primary" data-action="submit-comment" data-line="' + esc(id) + '" type="button">提交评论</button>' +
+            '</div></div>'
+        }
+        for (const c of art.comments.filter((x) => x.lineId === id)) {
+          html += '<div class="thread' + (c.status === 'resolved' ? ' resolved' : '') + '">' +
+            '<div class="thread-head"><span class="sev ' + c.severity + '">' + c.severity + '</span>' +
+            '<span>' + esc(art.file) + ':' + c.lineNo + '</span><span>·</span><span>' + (c.status === 'open' ? '未解决' : '已解决') + '</span></div>' +
+            '<p class="thread-body">' + esc(c.body) + '</p>' +
+            '<div class="thread-actions">' +
+            (c.status === 'open' ? '<button data-action="resolve-comment" data-id="' + c.id + '">标记已解决</button>' : '<button data-action="reopen-comment" data-id="' + c.id + '">重新打开</button>') +
+            '<button data-action="focus-line" data-line="' + esc(id) + '">定位</button></div></div>'
+        }
+      }
+    }
+    html += '</div>'
+
+    const open = art.comments.filter((c) => c.status === 'open').length
+    html += '<div class="diff-foot">' +
+      '<span class="hint">' + open + ' 条未解决评论 · ' + art.comments.length + ' 条总计</span><span class="spacer"></span>' +
+      '<button class="btn ghost" data-action="reject-artifact" type="button">拒绝</button>' +
+      '<button class="btn" data-action="submit-review" type="button">提交审查</button>' +
+      '<button class="btn primary" data-action="approve-artifact" type="button">批准</button></div>'
+
+    pane.innerHTML = html
+  }
+
+  function renderReview() {
+    const pane = $('#paneReview')
+    const task = activeTask()
+    const art = findArtifact(task)
+    const cnt = $('#reviewCnt')
+    const all = art ? art.comments : []
+    const open = all.filter((c) => c.status === 'open').length
+    cnt.hidden = open === 0
+    cnt.textContent = String(open)
+
+    if (!art || !all.length) {
+      pane.innerHTML = '<div class="pane-empty"><strong>还没有评论</strong><p>在 Diff 行上悬停并点 + ，即可创建锚定到 line_id 的评论。</p></div>'
+      return
+    }
+    const filtered = all.filter((c) => {
+      if (state.commentFilter === 'open') return c.status === 'open'
+      if (state.commentFilter === 'blocker') return c.severity === 'blocker'
+      return true
+    })
+    let html = '<div class="filter-row">' +
+      ['open', 'blocker', 'all'].map((f) =>
+        '<button class="filter' + (state.commentFilter === f ? ' active' : '') + '" data-cfilter="' + f + '">' +
+        (f === 'open' ? '未解决' : f === 'blocker' ? 'blocker' : '全部') + '</button>').join('') + '</div>'
+    if (!filtered.length) {
+      html += '<div class="pane-empty"><strong>没有匹配的评论</strong><p>切换过滤条件试试。</p></div>'
+    }
+    html += filtered.map((c) =>
+      '<div class="cmt"><div class="cmt-head"><span class="sev ' + c.severity + '">' + c.severity + '</span>' +
+      '<span class="cmt-anchor">' + esc(art.file) + ':' + c.lineNo + '</span>' +
+      '<span style="margin-left:auto">' + (c.status === 'open' ? '未解决' : '已解决') + '</span></div>' +
+      '<p class="cmt-body">' + esc(c.body) + '</p>' +
+      '<div class="cmt-foot"><button data-action="focus-line" data-line="' + esc(c.lineId) + '">定位</button>' +
+      (c.status === 'open'
+        ? '<button data-action="resolve-comment" data-id="' + c.id + '">解决</button>'
+        : '<button data-action="reopen-comment" data-id="' + c.id + '">重新打开</button>') +
+      '</div></div>').join('')
+    pane.innerHTML = html
+  }
+
+  function renderApprovalBar() {
+    const task = activeTask()
+    const bar = $('#approvalBar')
+    if (!task || !task.pendingApproval) { bar.hidden = true; return }
+    bar.hidden = false
+    $('#barCount').textContent = '1'
+  }
+
+  function renderInspector() {
+    renderTopo()
+    renderDiff()
+    renderReview()
+    renderSteps()
+    renderApprovalBar()
+  }
+
+  function switchTab(tab) {
+    state.tab = tab
+    $$('.tab').forEach((b) => {
+      const on = b.dataset.tab === tab
+      b.classList.toggle('active', on)
+      b.setAttribute('aria-selected', String(on))
+    })
+    $$('.pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab))
+    if (tab === 'diff') $('#diffNew').hidden = true
+    if (window.matchMedia('(max-width:1439px)').matches) {
+      $('#inspector').classList.add('is-open')
+    }
+  }
+
+  /* ==========================================================
+     5. 评论 / 审查动作
+     ========================================================== */
+  function createComment(task, art, lineId, lineNo, body, severity) {
+    art.comments.push({
+      id: 'c_' + rid(),
+      lineId,
+      lineNo,
+      file: art.file,
+      body,
+      severity,
+      status: 'open',
+      createdAt: Date.now()
+    })
+    renderDiff()
+    renderReview()
+    renderRail()
+    if (state.activeId === task.id) renderHeader(task)
+  }
+
+  function setArtifactStatus(art, status, task, note) {
+    art.reviewStatus = status
+    emit(task, 'artifact.updated', null, { artifact: art, change: 'review_updated' })
+    renderDiff()
+    renderReview()
+    renderRail()
+    if (task) renderHeader(task)
+    toast(note, status === 'rejected' ? 'danger' : 'ok')
+  }
+
+  /* ==========================================================
+     6. 审批模态
+     ========================================================== */
+  const modal = $('#modal')
+  const scrim = $('#scrim')
+
+  function openApproval(task, approval) {
+    state.modalApproval = approval
+    const a = approval.action
+    $('#apRisk').textContent = a.risk
+    $('#apRisk').dataset.r = a.risk
+    $('#apType').textContent = a.action_type
+    $('#apTitle').textContent = a.action_type === 'shell_exec' ? '允许执行这条命令？' : '允许写入这个文件？'
+    $('#apDesc').textContent = a.description
+    $('#apCmd').textContent = a.target
+    $('#apPolicy').textContent = 'ask'
+    $('#apPause').textContent = approval.pause_id
+    $('#apNode').textContent = approval.node ? approval.node.title : '—'
+    $('#apCmdInput').value = a.target
+    $('#apModify').hidden = true
+    $('#apConfirm').hidden = true
+    $('#apConfirmFoot').hidden = true
+    $('#apFoot').hidden = false
+    $('#apStatus').textContent = '等待决策 · 批准前不会落盘'
+    $('#apAckBar').hidden = true
+    modal.removeAttribute('aria-busy')
+    ;['apApprove', 'apDeny', 'apModifyBtn'].forEach((id) => { $('#' + id).disabled = false })
+    modal.hidden = false
+    scrim.hidden = false
+    $('#apApprove').focus()
+    announce('审批请求：' + a.action_type + ' ' + a.target)
+    void task
+  }
+
+  function closeApproval() {
+    modal.hidden = true
+    scrim.hidden = true
+    state.modalApproval = null
+  }
+
+  function lockModal(kind) {
+    ;['apApprove', 'apDeny', 'apModifyBtn'].forEach((id) => { $('#' + id).disabled = true })
+    $('#apApprove').disabled = true
+    $('#apAckBar').hidden = false
+    modal.setAttribute('aria-busy', 'true')
+    const started = Date.now()
+    const verb = kind === 'deny' ? 'node.failed' : 'node.resumed'
+    if (state.ackTimer) clearInterval(state.ackTimer)
+    state.ackTimer = setInterval(() => {
+      const s = ((Date.now() - started) / 1000).toFixed(1)
+      $('#apStatus').textContent = '等待 Core 回写 ' + verb + ' … ' + s + 's（按钮已锁定）'
+    }, 100)
+  }
+
+  function resolveApproval(kind, modified) {
+    const approval = state.modalApproval
+    if (!approval || approval.status !== 'pending') return
+    const task = approval.task
+    approval.modified = modified || null
+    lockModal(kind)
+    const wait = state.slowAck ? 6000 : state.ackDelay
+    setTimeout(() => {
+      if (state.ackTimer) { clearInterval(state.ackTimer); state.ackTimer = null }
+      $('#apAckBar').hidden = true
+      modal.removeAttribute('aria-busy')
+      approval.status = kind
+      task.pendingApproval = null
+      task.approvals.push({
+        approval_id: approval.approval_id,
+        verdict: kind === 'deny' ? 'deny' : 'allow',
+        decided_by: 'user',
+        action: approval.action,
+        modified: modified || null
+      })
+      closeApproval()
+      renderApprovalBar()
+      if (kind === 'deny') {
+        approval.node.status = 'failed'
+        emit(task, 'node.failed', approval.node, {
+          error: { code: 'PERMISSION_DENIED', message: '用户拒绝了该操作', retryable: true, source: 'permission' }
+        })
+        setTaskStatus(task, 'failed')
+        toast('已拒绝 · node.failed(PERMISSION_DENIED)', 'danger')
+      } else {
+        approval.node.status = 'running'
+        emit(task, 'node.resumed', approval.node, {
+          pause_id: approval.pause_id,
+          action: kind === 'modify' ? 'modify' : 'approve',
+          resumed_at: new Date().toISOString()
+        })
+        setTaskStatus(task, 'running')
+        toast(kind === 'modify' ? '已按修改后的参数放行' : '已批准 · 已写入审计记录', 'ok')
+      }
+      if (approval.resolve) approval.resolve({ action: kind, modified: modified || null })
+    }, wait)
+  }
+
+  function requestApproval(task, node, action) {
+    const approval = {
+      approval_id: 'ap_' + rid(),
+      pause_id: 'pz_' + rid(),
+      node,
+      action,
+      status: 'pending',
+      task,
+      resolve: null
+    }
+    const promise = new Promise((res) => { approval.resolve = res })
+    task.pendingApproval = approval
+    setTaskStatus(task, 'waiting_approval')
+    emit(task, 'node.paused', node, {
+      pause: { approval_id: approval.approval_id, pause_id: approval.pause_id, action }
+    })
+    renderApprovalBar()
+    if (state.activeId === task.id) openApproval(task, approval)
+    return promise
+  }
+
+  /* ==========================================================
+     7. 事件脚本（模拟 Core）
+     ========================================================== */
+  const STREAM_TEXT =
+    '已定位 src/auth/session.ts 的 TTL 常量与签发入口。计划把硬编码的 86400 换成环境变量读取，' +
+    '并在签发前补上 scope 断言；同时同步 src/auth/index.ts 与 src/server/middleware.ts 两处调用点。'
+
+  function splitChunks(text, size) {
+    const out = []
+    for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size))
+    return out
+  }
+
+  async function wait(task, ms) {
+    if (!task._pausedGate) task._pausedGate = Promise.resolve()
+    await sleep(RM ? Math.min(ms, 40) : ms)
+    while (task.paused && !task.cancelled) await sleep(80)
+  }
+
+  function alive(task, rid_) {
+    return task.runId === rid_ && !task.cancelled
+  }
+
+  async function runTask(task) {
+    task.runId += 1
+    const runId = task.runId
+    task.cancelled = false
+    task.paused = false
+    task.events = []
+    task.nodes = []
+    task.artifacts = []
+    task.approvals = []
+    task.pendingApproval = null
+    task.activeArtifactId = null
+    task.tokens = 0
+    task.seq = 0
+    task._streamEls = new Map()
+    state.stepPreview = null
+    if (state.activeId === task.id) { rebuildTimeline(task); renderInspector() }
+
+    setTaskStatus(task, 'planning')
+    const planNode = mkNode(task, 'plan', '规划 · 拆解任务')
+    emit(task, 'node.created', planNode, {
+      title: '规划 · 拆解任务',
+      summary: '识别 2 个文件与 1 条命令，准备 3 步执行计划'
+    })
+    await wait(task, 360)
+    if (!alive(task, runId)) return
+
+    const items = [
+      { title: '阅读 src/auth/session.ts', status: 'running' },
+      { title: '改写 TTL 并补 scope 断言', status: 'pending' },
+      { title: '类型检查并产出 Diff', status: 'pending' }
+    ]
+    emit(task, 'plan.updated', planNode, { plan: { items } })
+    setTaskStatus(task, 'running')
+    await wait(task, 300)
+    if (!alive(task, runId)) return
+
+    const agent = mkNode(task, 'sub_agent', '子代理 · 阅读鉴权代码')
+    emit(task, 'node.created', agent, {
+      title: '子代理 · 阅读鉴权代码',
+      summary: '读取 session.ts / middleware.ts',
+      model: task.model
+    })
+
+    const messageId = 'msg_' + rid()
+    const chunks = splitChunks(STREAM_TEXT, 3)
+    for (let i = 0; i < chunks.length; i++) {
+      if (!alive(task, runId)) return
+      // 故意在中间重复一次同 index 分片，用来验证 chunk_index 去重不产生重字
+      if (i === 6) emit(task, 'node.output.delta', agent, { stream: 'assistant', delta: chunks[i], message_id: messageId, chunk_index: i, done: false })
+      emit(task, 'node.output.delta', agent, {
+        stream: 'assistant', delta: chunks[i], message_id: messageId,
+        chunk_index: i, done: i === chunks.length - 1
+      })
+      await wait(task, RM ? 0 : 26)
+    }
+    if (!alive(task, runId)) return
+    agent.status = 'completed'
+    emit(task, 'node.completed', agent, {
+      summary: '已定位 TTL 与 scope 缺口', duration_ms: 1840,
+      usage: { input_tokens: 1840, output_tokens: 312 }
+    })
+    task.tokens += 2152
+    updateStatusbar()
+
+    items[0].status = 'completed'
+    items[1].status = 'running'
+    emit(task, 'plan.updated', planNode, { plan: { items } })
+
+    const tool = mkNode(task, 'tool', '类型检查 · tsc')
+    const baseCmd = 'npx tsc --noEmit'
+    emit(task, 'tool.call.requested', tool, { command: baseCmd, risk: 'moderate' })
+    await wait(task, 240)
+    if (!alive(task, runId)) return
+
+    const risk = state.forceDangerous ? 'dangerous' : 'moderate'
+    state.forceDangerous = false
+    renderMenu()
+
+    const decision = await requestApproval(task, tool, {
+      action_type: 'shell_exec',
+      target: baseCmd,
+      risk,
+      description: risk === 'dangerous'
+        ? '该命令会清理并重写 src/auth 下的构建产物，属于高危写操作。'
+        : '运行类型检查，只读编译，不修改任何文件。'
+    })
+    if (!alive(task, runId)) return
+
+    if (decision.action === 'deny') {
+      items[1].status = 'failed'
+      emit(task, 'plan.updated', planNode, { plan: { items } })
+      setTaskStatus(task, 'failed')
+      return
+    }
+
+    tool.status = 'completed'
+    const usedCmd = decision.modified && decision.modified.target ? decision.modified.target : baseCmd
+    emit(task, 'tool.call.completed', tool, {
+      summary: decision.action === 'modify' ? '已按修改后的参数执行 · tsc 通过' : 'tsc --noEmit 通过',
+      command: usedCmd,
+      duration_ms: 2410
+    })
+    emit(task, 'node.completed', tool, { summary: '类型检查通过', duration_ms: 2410 })
+    items[1].status = 'completed'
+    items[2].status = 'running'
+    emit(task, 'plan.updated', planNode, { plan: { items } })
+
+    const artifact = mkArtifact(usedCmd)
+    task.artifacts.push(artifact)
+    task.activeArtifactId = artifact.artifact_id
+    emit(task, 'artifact.published', tool, { artifact })
+    $('#diffNew').hidden = false
+    renderDiff()
+    renderReview()
+    renderRail()
+    if (state.activeId === task.id) renderHeader(task)
+
+    await wait(task, 460)
+    if (!alive(task, runId)) return
+
+    const reviewNode = mkNode(task, 'review', '审查 · 交叉验证')
+    emit(task, 'node.created', reviewNode, {
+      title: '审查 · 交叉验证',
+      summary: '对照计划核对 Diff：作用域校验已补齐',
+      model: 'claude-sonnet-4.5'
+    })
+    await wait(task, 700)
+    if (!alive(task, runId)) return
+
+    reviewNode.status = 'completed'
+    emit(task, 'review.completed', reviewNode, {
+      verdict: 'pass',
+      summary: 'Diff 结构清晰，scope 校验覆盖签发路径，未发现阻塞性问题。',
+      findings: ['session.ts:39 建议补默认值说明', 'middleware.ts 调用点已同步']
+    })
+    emit(task, 'node.completed', reviewNode, { summary: '审查通过', duration_ms: 700 })
+
+    items[2].status = 'completed'
+    emit(task, 'plan.updated', planNode, { plan: { items } })
+    planNode.status = 'completed'
+    emit(task, 'node.completed', planNode, { summary: '3 个计划项完成', duration_ms: 4200 })
+    emit(task, 'checkpoint.created', null, { snapshot: { hash: 'sha:' + rid() + rid(), files: 3 } })
+
+    setTaskStatus(task, 'completed')
+    renderTopo()
+    renderSteps()
+    toast('任务完成 · 1 个产物待审查', 'ok')
+    announce('任务完成，产物等待审查')
+    task.tokens += 980
+    updateStatusbar()
+  }
+
+  function mkArtifact(cmd) {
+    const ttlLine = '  const ttl = Number(env.SESSION_TTL ?? 3600)'
+    return {
+      artifact_id: 'art_' + rid(),
+      file: 'src/auth/session.ts',
+      kind: 'code_diff',
+      revision: 1,
+      reviewStatus: 'in_review',
+      stats: { additions: 2, deletions: 1 },
+      command: cmd,
+      comments: [],
+      hunks: [{
+        header: '@@ -37,9 +37,11 @@',
+        lines: [
+          { kind: 'ctx', old: 37, neu: 37, text: 'export async function issueSession(token: Token) {' },
+          { kind: 'ctx', old: 38, neu: 38, text: '  const claims = decode(token)' },
+          { kind: 'del', old: 39, neu: null, text: '  const ttl = 86400' },
+          { kind: 'add', old: null, neu: 39, text: ttlLine },
+          { kind: 'add', old: null, neu: 40, text: '  assertScope(claims, "session:write")' },
+          { kind: 'ctx', old: 40, neu: 41, text: '  const session = await store.create(claims.sub, ttl)' },
+          { kind: 'ctx', old: 41, neu: 42, text: '  return sign({ sid: session.id, ttl })' },
+          { kind: 'ctx', old: 42, neu: 43, text: '}' }
+        ]
+      }]
+    }
+  }
+
+  /* ==========================================================
+     8. 连接状态机
+     ========================================================== */
+  function setConnection(next) {
+    state.connection = next
+    const btn = $('#connBtn')
+    btn.dataset.state = next
+    $('#connLabel').textContent = next
+    $('#offline').hidden = next !== 'crashed'
+    const banner = $('#reconnectBanner')
+    banner.hidden = next !== 'restarting'
+    if (next === 'restarting') $('#reconnectN').textContent = String(state.reconnect + 1)
+    updateComposerState()
+    if (next === 'ready') toast('已重新连接 · events.replay 已补齐事件', 'ok')
+  }
+
+  function simulateCrash() {
+    setConnection('crashed')
+    const task = activeTask()
+    if (task && ['running', 'planning'].includes(task.status)) {
+      task.runId += 1
+      task.pendingApproval = null
+      closeApproval()
+      const node = task.nodes[task.nodes.length - 1]
+      if (node) {
+        node.status = 'failed'
+        emit(task, 'node.failed', node, {
+          error: { code: 'CORE_RESTARTED', message: 'Core 进程重启，未完成的执行链已中断', retryable: true, source: 'core' }
+        })
+      }
+      setTaskStatus(task, 'failed')
+      renderInspector()
+    }
+    toast('Core 已崩溃 · 在途任务标记为 CORE_RESTARTED', 'danger')
+    announce('Core 连接断开')
+  }
+
+  function simulateRestart() {
+    setConnection('restarting')
+    setTimeout(() => {
+      state.reconnect += 1
+      setConnection('ready')
+      updateStatusbar()
+    }, RM ? 120 : 1200)
+  }
+
+  /* ==========================================================
+     9. 原型控制菜单
+     ========================================================== */
+  function renderMenu() {
+    const r = $('#riskToggle')
+    r.classList.toggle('on', state.forceDangerous)
+    r.firstChild.textContent = state.forceDangerous ? '下一次审批：高危' : '下一次审批设为高危'
+    const s = $('#slowToggle')
+    s.classList.toggle('on', state.slowAck)
+    s.firstChild.textContent = state.slowAck ? 'Core 慢回写：开（6s）' : 'Core 慢回写（6s）'
+  }
+
+  function toggleMenu(open) {
+    const menu = $('#devMenu')
+    const next = typeof open === 'boolean' ? open : menu.hidden
+    menu.hidden = !next
+    $('#connBtn').setAttribute('aria-expanded', String(next))
+    if (next) renderMenu()
+  }
+
+  /* ==========================================================
+     10. 事件绑定
+     ========================================================== */
+  $('#connBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu() })
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#devMenu') && !e.target.closest('#connBtn')) toggleMenu(false)
+  })
+  $('#inspectorToggle').addEventListener('click', () => $('#inspector').classList.toggle('is-open'))
+  $('#inspectorClose').addEventListener('click', () => $('#inspector').classList.remove('is-open'))
+
+  $$('.tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)))
+
+  $$('.filter[data-filter]').forEach((b) => b.addEventListener('click', () => {
+    state.filter = b.dataset.filter
+    $$('.filter[data-filter]').forEach((x) => x.classList.toggle('active', x === b))
+    renderRail()
+  }))
+
+  railEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('.task')
+    if (!btn) return
+    selectTask(btn.dataset.task)
+  })
+
+  timelineEl.addEventListener('scroll', () => {
+    const nearBottom = timelineEl.scrollHeight - timelineEl.scrollTop - timelineEl.clientHeight < 90
+    state.follow = nearBottom
+    $('#timeline').closest('.main').classList.toggle('is-scrolled', timelineEl.scrollTop > 4)
+  })
+
+  timelineEl.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]')
+    if (!el) return
+    const action = el.dataset.action
+    if (action === 'open-diff') { switchTab('diff'); return }
+    if (action === 'view-approval') { const t = activeTask(); if (t && t.pendingApproval) openApproval(t, t.pendingApproval); return }
+  })
+
+  $('#paneTopo').addEventListener('click', (e) => {
+    const n = e.target.closest('.topo-node')
+    if (!n) return
+    const target = timelineEl.querySelector('.ev[data-node="' + n.dataset.node + '"]')
+    if (target) {
+      target.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' })
+      target.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 400 })
+    }
+  })
+
+  $('#paneSteps').addEventListener('click', (e) => {
+    const s = e.target.closest('.step')
+    if (!s) return
+    state.stepPreview = s.dataset.step
+    renderSteps()
+  })
+
+  $('#inspectorBody').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]')
+    if (!btn) return
+    const action = btn.dataset.action
+    const task = activeTask()
+    const art = findArtifact(task)
+    if (!task || !art) return
+
+    if (action === 'add-comment') {
+      if (state.commentDraft === btn.dataset.line) return
+      state.commentDraft = btn.dataset.line
+      renderDiff()
+      const ta = $('#cfInput')
+      if (ta) ta.focus()
+      return
+    }
+    if (action === 'cancel-comment') {
+      state.commentDraft = null
+      renderDiff()
+      return
+    }
+    if (action === 'submit-comment') {
+      const ta = $('#cfInput')
+      const sev = $('#cfSev')
+      const body = ta ? ta.value.trim() : ''
+      if (!body) { toast('评论内容不能为空', 'warn'); if (ta) ta.focus(); return }
+      const lineId = btn.dataset.line
+      const lineNo = Number(lineId.split(':')[1])
+      createComment(task, art, lineId, lineNo, body, sev ? sev.value : 'issue')
+      state.commentDraft = null
+      renderDiff()
+      toast('评论已创建 · 锚点 ' + lineId, 'ok')
+      return
+    }
+    if (action === 'resolve-comment' || action === 'reopen-comment') {
+      const c = art.comments.find((x) => x.id === btn.dataset.id)
+      if (!c) return
+      c.status = action === 'resolve-comment' ? 'resolved' : 'open'
+      renderDiff(); renderReview(); renderRail(); renderHeader(task)
+      return
+    }
+    if (action === 'focus-line') {
+      const lineId = btn.dataset.line
+      switchTab('diff')
+      renderDiff()
+      const line = $('#paneDiff .dline[data-line="' + lineId + '"]')
+      if (line) {
+        line.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' })
+        line.classList.add('flash')
+        setTimeout(() => line.classList.remove('flash'), 1300)
+      }
+      return
+    }
+    if (action === 'submit-review') {
+      const open = art.comments.filter((c) => c.status === 'open')
+      if (!open.length) { toast('至少需要 1 条未解决评论才能提交审查', 'warn'); return }
+      art.revision += 1
+      art.reviewStatus = 'changes_requested'
+      art.stats.additions += 1
+      open.forEach((c) => { c.status = 'resolved' })
+      const lastHunk = art.hunks[art.hunks.length - 1]
+      const lastNew = lastHunk.lines.filter((l) => l.neu != null).pop()
+      const base = lastNew ? lastNew.neu : 40
+      lastHunk.lines.push({ kind: 'add', old: null, neu: base + 1, text: '  assertScope(claims, "session:write", { strict: true })' })
+      emit(task, 'artifact.updated', null, { artifact: art, change: 'revision_added' })
+      renderDiff(); renderReview(); renderRail()
+      toast('已提交 ' + open.length + ' 条评论 · 生成 revision ' + art.revision, 'ok')
+      announce('已提交审查，生成新 revision')
+      return
+    }
+    if (action === 'approve-artifact') {
+      setArtifactStatus(art, 'approved', task, '产物已批准 · review_status=approved')
+      return
+    }
+    if (action === 'reject-artifact') {
+      setArtifactStatus(art, 'rejected', task, '产物已拒绝 · review_status=rejected')
+    }
+  })
+
+  $('#paneReview').addEventListener('click', (e) => {
+    // 只处理过滤；评论动作交给 inspectorBody 的统一委托，避免同一次点击被执行两次
+    const f = e.target.closest('[data-cfilter]')
+    if (!f) return
+    state.commentFilter = f.dataset.cfilter
+    renderReview()
+  })
+
+  /* 审批模态按钮 */
+  $('#apApprove').addEventListener('click', () => {
+    const ap = state.modalApproval
+    if (!ap) return
+    if (ap.action.risk === 'dangerous') {
+      $('#apConfirm').hidden = false
+      $('#apConfirmFoot').hidden = false
+      $('#apFoot').hidden = true
+      $('#apConfirmGo').focus()
+      $('#apStatus').textContent = '高危操作 · 需要二次确认'
+      return
+    }
+    resolveApproval('approve')
+  })
+  $('#apConfirmGo').addEventListener('click', () => resolveApproval('approve'))
+  $('#apConfirmBack').addEventListener('click', () => {
+    $('#apConfirm').hidden = true
+    $('#apConfirmFoot').hidden = true
+    $('#apFoot').hidden = false
+    $('#apApprove').focus()
+    $('#apStatus').textContent = '等待决策 · 批准前不会落盘'
+  })
+  $('#apDeny').addEventListener('click', () => resolveApproval('deny'))
+  $('#apModifyBtn').addEventListener('click', () => {
+    $('#apModify').hidden = false
+    $('#apFoot').hidden = true
+    $('#apConfirmFoot').hidden = false
+    $('#apConfirmFoot').innerHTML =
+      '<button class="btn primary" id="apModifyGo" type="button">按修改后的参数批准</button>' +
+      '<button class="btn ghost" id="apModifyBack" type="button">返回</button>'
+    $('#apModifyGo').addEventListener('click', () => {
+      const value = $('#apCmdInput').value.trim()
+      if (!value) { toast('参数不能为空', 'warn'); $('#apCmdInput').focus(); return }
+      resolveApproval('modify', { target: value })
+    })
+    $('#apModifyBack').addEventListener('click', () => {
+      $('#apModify').hidden = true
+      $('#apFoot').hidden = false
+      $('#apConfirmFoot').hidden = true
+    })
+    $('#apCmdInput').focus()
+  })
+
+  document.addEventListener('keydown', (e) => {
+    if (!modal.hidden && (e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      if (state.modalApproval && state.modalApproval.action.risk === 'dangerous') {
+        $('#apConfirm').hidden = false
+        $('#apConfirmFoot').hidden = false
+        $('#apFoot').hidden = true
+        $('#apConfirmGo').focus()
+      } else {
+        resolveApproval('approve')
+      }
+    }
+    if (e.key === 'Escape' && !modal.hidden) {
+      // 收起不改变审批状态：任务保持 waiting_approval
+      closeApproval()
+      renderApprovalBar()
+      toast('已收起审批 · 任务仍在等待决策', 'warn')
+      return
+    }
+    if (e.key === 'Escape' && modal.hidden) {
+      const menu = $('#devMenu')
+      if (!menu.hidden) { toggleMenu(false); return }
+      const insp = $('#inspector')
+      if (insp.classList.contains('is-open')) { insp.classList.remove('is-open'); return }
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); toast('命令面板为 P1，未包含在本原型', 'warn') }
+  })
+
+  /* ==========================================================
+     11. 其它交互
+     ========================================================== */
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]')
+    if (!btn) return
+    const a = btn.dataset.action
+    if (a === 'sim-crash') { toggleMenu(false); simulateCrash(); return }
+    if (a === 'sim-restart') { toggleMenu(false); $('#offline').hidden = true; simulateRestart(); return }
+    if (a === 'sim-ready') { toggleMenu(false); setConnection('ready'); return }
+    if (a === 'toggle-risk') { state.forceDangerous = !state.forceDangerous; renderMenu(); return }
+    if (a === 'toggle-slow') { state.slowAck = !state.slowAck; renderMenu(); return }
+    if (a === 'replay-demo') { toggleMenu(false); rerunDemo(); return }
+    if (a === 'pause') { togglePause(); return }
+    if (a === 'cancel') { cancelActive(); return }
+    if (a === 'rerun') { rerunActive(); return }
+  })
+
+  function togglePause() {
+    const t = activeTask()
+    if (!t) return
+    if (t.status === 'paused') {
+      t.paused = false
+      if (t.pendingApproval) setTaskStatus(t, 'waiting_approval')
+      else setTaskStatus(t, 'running')
+      renderHeader(t)
+      toast('已继续执行', 'ok')
+    } else {
+      t.paused = true
+      setTaskStatus(t, 'paused')
+      renderHeader(t)
+      toast('已请求暂停 · 协作式，下个检查点生效', 'warn')
+    }
+  }
+
+  function cancelActive() {
+    const t = activeTask()
+    if (!t) return
+    t.cancelled = true
+    t.runId += 1
+    const node = t.nodes[t.nodes.length - 1]
+    if (node && node.status === 'running') {
+      node.status = 'cancelled'
+      emit(t, 'node.cancelled', node, { reason: '用户取消' })
+    }
+    t.pendingApproval = null
+    closeApproval()
+    setTaskStatus(t, 'cancelled')
+    renderInspector()
+    toast('任务已取消', 'warn')
+  }
+
+  function rerunActive() {
+    const t = activeTask()
+    if (!t) return
+    t.rerunCount = (t.rerunCount || 0) + 1
+    t.title = t.title.replace(/（重跑 \d+）$/, '') + '（重跑 ' + t.rerunCount + '）'
+    renderRail()
+    runTask(t)
+  }
+
+  function rerunDemo() {
+    let t = state.tasks.find((x) => x.id === state.activeId)
+    if (!t) { toast('请先选择一个任务', 'warn'); return }
+    t.rerunCount = (t.rerunCount || 0)
+    t.title = t.title.replace(/（重跑 \d+）$/, '')
+    runTask(t)
+    toast('已重放演示事件流', 'ok')
+  }
+
+  function selectTask(id) {
+    state.activeId = id
+    state.commentDraft = null
+    state.stepPreview = null
+    const t = activeTask()
+    renderRail()
+    if (!t) return
+    renderHeader(t)
+    rebuildTimeline(t)
+    renderInspector()
+    updateStatusbar()
+    updateComposerState()
+  }
+
+  $('#btnNew').addEventListener('click', () => {
+    $('#composerInput').focus()
+  })
+
+  $('#btnSend').addEventListener('click', send)
+  $('#composerInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
+  })
+  // 输入框随内容增高，但不超过 132px
+  function autosizeComposer() {
+    const ta = $('#composerInput')
+    ta.style.height = 'auto'
+    ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'
+  }
+  $('#composerInput').addEventListener('input', autosizeComposer)
+  autosizeComposer()
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && modal.hidden) {
+      e.preventDefault()
+      $('#composerInput').focus()
+    }
+  })
+
+  function send() {
+    if (state.connection !== 'ready') { toast('Core 未就绪，输入已禁用', 'warn'); return }
+    const input = $('#composerInput')
+    const prompt = input.value.trim()
+    if (!prompt) { input.focus(); return }
+    const title = prompt.length > 22 ? prompt.slice(0, 22) + '…' : prompt
+    const task = createTask(title, prompt)
+    input.value = ''
+    autosizeComposer()
+    selectTask(task.id)
+    runTask(task)
+    toast('任务已创建 · auto_start=true', 'ok')
+  }
+
+  /* ==========================================================
+     12. 种子数据
+     ========================================================== */
+  function seedDoneTask() {
+    const t = createTask('补充 README 与测试', '为 core 与 plugins 补充 README 和启动测试')
+    t.status = 'completed'
+    t.model = 'gpt-4o-mini'
+    const plan = { node_id: 'n_done1', node_type: 'plan', title: '规划 · 文档结构', status: 'completed' }
+    const agent = { node_id: 'n_done2', node_type: 'sub_agent', title: '子代理 · 撰写文档', status: 'completed' }
+    t.nodes = [plan, agent]
+    t.tokens = 3100
+    t.events = [
+      { id: 'evt_s1', seq: 1, kind: 'node.created', ts: Date.now() - 7200e3, nodeId: plan.node_id, nodeType: 'plan', status: 'completed', payload: { title: '规划 · 文档结构', summary: '拆分为 3 个小节' } },
+      { id: 'evt_s2', seq: 2, kind: 'node.created', ts: Date.now() - 7100e3, nodeId: agent.node_id, nodeType: 'sub_agent', status: 'completed', payload: { title: '子代理 · 撰写文档', summary: '写入 docs/README.md', model: 'gpt-4o-mini' } },
+      { id: 'evt_s3', seq: 3, kind: 'node.completed', ts: Date.now() - 7000e3, nodeId: agent.node_id, nodeType: 'sub_agent', status: 'completed', payload: { summary: '文档与测试已完成', duration_ms: 5200, usage: { input_tokens: 2400, output_tokens: 700 } } }
+    ]
+    t.artifacts = [{
+      artifact_id: 'art_seed', file: 'src/auth/token.ts', kind: 'code_diff', revision: 2, reviewStatus: 'approved',
+      stats: { additions: 4, deletions: 1 },
+      comments: [{
+        id: 'c_seed1', lineId: 'new:13', lineNo: 13, file: 'src/auth/token.ts',
+        body: '这里建议补一个过期断言，避免过期 token 被继续使用。', severity: 'issue', status: 'resolved', createdAt: Date.now() - 6800e3
+      }],
+      hunks: [
+        { header: '@@ -12,7 +12,9 @@', lines: [
+          { kind: 'ctx', old: 12, neu: 12, text: 'export function verify(token: string) {' },
+          { kind: 'del', old: 13, neu: null, text: '  return jwt.verify(token, SECRET)' },
+          { kind: 'add', old: null, neu: 13, text: '  const payload = jwt.verify(token, SECRET)' },
+          { kind: 'add', old: null, neu: 14, text: '  assertNotExpired(payload)' },
+          { kind: 'add', old: null, neu: 15, text: '  return payload' },
+          { kind: 'ctx', old: 14, neu: 16, text: '}' }
+        ] }
+      ]
+    }]
+    t.activeArtifactId = 'art_seed'
+    t.updatedAt = Date.now() - 6800e3
+    t.seq = 3
+    return t
+  }
+
+  function seedFailedTask() {
+    const t = createTask('修复构建失败', '修复 CI 上的 TypeScript 构建失败')
+    t.status = 'failed'
+    t.model = 'claude-sonnet-4.5'
+    const tool = { node_id: 'n_fail1', node_type: 'tool', title: '构建 · tsc', status: 'failed' }
+    t.nodes = [tool]
+    t.events = [
+      { id: 'evt_f1', seq: 1, kind: 'node.created', ts: Date.now() - 3600e3, nodeId: tool.node_id, nodeType: 'tool', status: 'running', payload: { title: '构建 · tsc', summary: '执行 tsc --noEmit' } },
+      { id: 'evt_f2', seq: 2, kind: 'node.failed', ts: Date.now() - 3550e3, nodeId: tool.node_id, nodeType: 'tool', status: 'failed', payload: { error: { code: 'CORE_RESTARTED', message: 'Core 进程重启，未完成的执行链已中断', retryable: true, source: 'core' } } }
+    ]
+    t.updatedAt = Date.now() - 3550e3
+    t.seq = 2
+    return t
+  }
+
+  /* ==========================================================
+     13. 启动
+     ========================================================== */
+  const demo = createTask('重构鉴权模块', '把 session TTL 改成环境变量，并补 scope 断言')
+  demo.model = 'claude-sonnet-4.5'
+  const failedSeed = seedFailedTask()
+  const doneSeed = seedDoneTask()
+  state.tasks = [demo, failedSeed, doneSeed]
+
+  state.activeId = demo.id
+  renderRail()
+  renderHeader(demo)
+  rebuildTimeline(demo)
+  renderInspector()
+  updateStatusbar()
+  updateComposerState()
+  switchTab('topo')
+  renderMenu()
+
+  setTimeout(() => { toast('原型范围：流式 / 审批 / Diff 评论 · 其余为结构占位', 'warn') }, 600)
+
+  // 评审/联调深链：?task=done|failed|demo & tab=topo|diff|review|steps & demo=0
+  // 仅用于原型自检，移植时不需要保留。
+  const q = new URLSearchParams(location.search)
+  if (q.get('anim') === '0') state.noAnim = true
+  const qTask = q.get('task')
+  if (qTask === 'done') selectTask(doneSeed.id)
+  else if (qTask === 'failed') selectTask(failedSeed.id)
+  if (q.get('tab')) switchTab(q.get('tab'))
+  if (q.get('demo') !== '0') {
+    setTimeout(() => { if (state.connection === 'ready') runTask(demo) }, 900)
+  }
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+/* =====================================================================
+ * styles.css · 样式入口
+ *
+ * 设计语言：design/agent-core-prototype.html（深色终端质感 + 荧光绿强调）
+ * 结构：tokens → base → primitives → hud → shell → sidebar → thread →
+ *       flow → panels → console → settings → system → motion/responsive
+ *
+ * 重构前的完整样式保留在 design/legacy/styles.pre-ui-refactor.css，
+ * 仅作对照，不参与构建。
+ * ===================================================================== */
+
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/primitives.css';
+@import './styles/hud.css';
+@import './styles/shell.css';
+@import './styles/sidebar.css';
+@import './styles/thread.css';
+@import './styles/flow.css';
+@import './styles/panels.css';
+@import './styles/console.css';
+@import './styles/settings.css';
+@import './styles/system.css';
+@import './styles/motion.css';

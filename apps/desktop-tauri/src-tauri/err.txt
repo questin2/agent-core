@@ -1,0 +1,2 @@
+[spike] setup_entered at 1227ms
+[spike] core_spawned at 1513ms

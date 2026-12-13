@@ -1,0 +1,30 @@
+appId: com.agentcore.desktop
+productName: Agent Core
+copyright: Agent Core
+
+directories:
+  output: ../../release
+  buildResources: build
+
+# 渲染层与 Main 都已打包，这里只带产物，不携带 node_modules。
+files:
+  - out/**/*
+  - package.json
+  - '!node_modules/**'
+
+# 单文件 Core（协议/插件/zod 已内联），运行时由 Main 以子进程拉起。
+extraResources:
+  - from: ../../packages/core/dist-pack/index.cjs
+    to: core/index.cjs
+
+asar: true
+npmRebuild: false
+compression: maximum
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: portable
+      arch:
+        - x64
+  artifactName: AgentCore-${version}-portable.exe

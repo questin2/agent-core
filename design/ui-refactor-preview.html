@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>AGENT·CORE · UI 重构验收对照</title>
+<link rel="stylesheet" href="../apps/desktop/src/styles.css">
+<style>
+  /* 仅本对照页使用：把两屏并排塞进可截图画布，不参与应用构建 */
+  body { overflow: auto; background: #060808; padding: 24px; }
+  .frame {
+    width: 1440px; height: 880px; margin: 0 0 28px; border: 1px solid #222;
+    border-radius: 10px; overflow: hidden; position: relative; background: #0a0c0d;
+  }
+  .frame-label {
+    font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .16em;
+    color: #6b7671; margin: 0 0 8px;
+  }
+  .ico { font-size: 13px; line-height: 1; }
+</style>
+</head>
+<body>
+
+<div class="frame-label">01 · 工作台（三栏：线程 / 对话 / 变更与运行时）</div>
+<div class="frame">
+  <div class="app" data-panel="open" data-sidebar="open">
+    <header class="topbar">
+      <button class="icon-btn" aria-label="侧栏">☰</button>
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <div class="brand-text">
+          <span class="brand-title mono">AGENT·CORE</span>
+          <span class="brand-subtitle mono">LOCAL AGENT CONSOLE</span>
+        </div>
+      </div>
+      <span class="topbar-divider"></span>
+      <div class="topbar-meta">
+        <span class="status-pill status-ready"><span class="status-dot"></span>ready</span>
+        <span class="meta-item truncate mono">G:\agent-demo</span>
+        <span class="meta-item mono">protocol 0.3.0 · mock</span>
+      </div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <span class="topbar-busy"><span class="spin"></span>同步中</span>
+        <button class="chip-btn">Ping</button>
+        <button class="chip-btn">日志 18</button>
+        <button class="icon-btn">☾</button>
+        <button class="icon-btn">⚙</button>
+        <button class="icon-btn icon-btn-active">◨</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div>
+            <div class="panel-title">会话线程</div>
+            <div class="panel-subtitle mono">3 / 5 条</div>
+          </div>
+          <span style="flex:1"></span>
+          <button class="button button-primary button-small">新建</button>
+        </div>
+        <input class="sidebar-search" placeholder="搜索线程与内核任务">
+        <div class="thread-list">
+          <div class="thread-group">
+            <div class="thread-group-label mono">今天</div>
+            <button class="thread-item thread-item-active">
+              <span class="thread-dot task-dot-running"></span>
+              <span class="thread-item-body">
+                <span class="thread-item-title">重构鉴权模块</span>
+                <span class="thread-preview">把 ttl 改成可配置，并补作用域校验</span>
+                <span class="thread-item-meta mono"><span>2 分钟前</span><span>8 条</span><span>Mock</span></span>
+              </span>
+            </button>
+            <button class="thread-item">
+              <span class="thread-dot task-dot-waiting_approval"></span>
+              <span class="thread-item-body">
+                <span class="thread-item-title">修复登录超时</span>
+                <span class="thread-preview">已定位到 fetch 缺少超时中断</span>
+                <span class="thread-item-meta mono"><span>18 分钟前</span><span>5 条</span><span>Live</span></span>
+              </span>
+            </button>
+            <button class="thread-item">
+              <span class="thread-dot task-dot-failed"></span>
+              <span class="thread-item-body">
+                <span class="thread-item-title">接入 MCP：日历与邮件</span>
+                <span class="thread-preview">mcp.registry 未注册，已阻塞</span>
+                <span class="thread-item-meta mono"><span>1 小时前</span><span>3 条</span><span>Mock</span></span>
+              </span>
+            </button>
+            <div class="thread-group-label mono">昨天</div>
+            <button class="thread-item">
+              <span class="thread-dot task-dot-completed"></span>
+              <span class="thread-item-body">
+                <span class="thread-item-title">补充单元测试</span>
+                <span class="thread-preview">12 passed</span>
+                <span class="thread-item-meta mono"><span>昨天</span><span>6 条</span><span>Mock</span></span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <button class="section-toggle" aria-expanded="false">
+          <span class="section-caret">›</span>内核任务
+          <span class="section-count mono">5</span>
+          <span class="section-note mono">展开</span>
+        </button>
+
+        <div class="sidebar-section-head"><span>Step 时间轴</span><span class="section-count mono">4</span></div>
+        <div class="timeline-scroll">
+          <div class="timeline">
+            <div class="timeline-node">
+              <button class="timeline-row timeline-row-active-branch">
+                <span class="timeline-rail" style="background:#C6FF3D"></span>
+                <span class="timeline-glyph glyph-completed">U</span>
+                <span class="timeline-content">
+                  <span class="timeline-primary"><span class="timeline-title">用户输入</span><span class="chip chip-head">HEAD</span></span>
+                  <span class="timeline-secondary"><span class="timeline-kind">输入</span><span class="timeline-time">09:40</span></span>
+                </span>
+              </button>
+              <div class="timeline-children">
+                <div class="timeline-node">
+                  <button class="timeline-row timeline-row-selected">
+                    <span class="timeline-rail" style="background:#C6FF3D"></span>
+                    <span class="timeline-glyph glyph-running">P</span>
+                    <span class="timeline-content">
+                      <span class="timeline-primary"><span class="timeline-title">规划：拆分鉴权改造</span></span>
+                      <span class="timeline-secondary"><span class="timeline-kind">plan</span><span class="timeline-status status-running">执行中</span></span>
+                    </span>
+                    <span class="pulse-dot"></span>
+                  </button>
+                </div>
+                <div class="timeline-node">
+                  <button class="timeline-row">
+                    <span class="timeline-rail" style="background:#C6FF3D"></span>
+                    <span class="timeline-glyph glyph-completed">T</span>
+                    <span class="timeline-content">
+                      <span class="timeline-primary"><span class="timeline-title">read_file session.ts</span></span>
+                      <span class="timeline-secondary"><span class="timeline-kind">tool</span><span class="timeline-status">完成</span></span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="main-head">
+          <div class="main-head-text">
+            <div class="main-title">重构鉴权模块</div>
+            <div class="main-sub mono">Mock · running</div>
+          </div>
+          <span class="main-head-spacer"></span>
+          <div class="seg"><button aria-pressed="true">对话</button><button>拓扑</button></div>
+          <label class="breakpoint-quick"><span>断点</span><select><option>设置…</option></select></label>
+          <button class="button button-danger button-small">取消</button>
+          <button class="icon-btn">↻</button>
+        </header>
+
+        <div class="provider-strip">
+          <span class="provider-strip-label">PROVIDER</span>
+          <span class="provider-chip"><span class="provider-dot provider-dot-healthy"></span><span class="provider-name">Codex CLI</span><span class="provider-load mono">1/2</span><span class="provider-latency mono">910ms</span></span>
+          <span class="provider-strip-metrics mono">排队 0 · 执行 1 · 转移 1</span>
+        </div>
+
+        <div class="thread-view">
+          <div class="thread-scroll">
+            <div class="thread-stream">
+              <div class="thread-msg thread-msg-user thread-enter">
+                <div class="thread-msg-body">把会话有效期改成可配置，并补一条作用域校验。</div>
+                <span class="thread-msg-time mono thread-msg-time-user">09:40</span>
+              </div>
+
+              <div class="thread-msg thread-msg-assistant thread-enter">
+                <div class="thread-msg-head"><span class="thread-msg-role">AGENT</span><span class="thread-msg-model mono">claude-sonnet</span><span class="thread-msg-time mono">09:40</span></div>
+                <div class="thread-msg-body">先读取 session.ts 确认当前有效期与校验逻辑，再决定改哪里。</div>
+              </div>
+
+              <div class="thread-tool thread-tool-completed thread-enter">
+                <button class="thread-tool-head">
+                  <span class="thread-tool-icon">✓</span>
+                  <span class="thread-tool-name mono">read_file</span>
+                  <span class="thread-tool-cmd mono">src/auth/session.ts</span>
+                  <span class="thread-tool-status status-completed">完成</span>
+                  <span class="thread-tool-chevron open">›</span>
+                </button>
+                <div class="thread-tool-fold open">
+                  <pre class="thread-tool-output">42 行 · ttl 写死为 86400
+export const issue = (token) =&gt; ({ ttl: 86400 })</pre>
+                </div>
+              </div>
+
+              <div class="thread-gate risk-moderate thread-enter">
+                <span class="thread-gate-kicker mono">PERMISSION · MODERATE · file_write</span>
+                <span class="thread-gate-title">允许写入 src/auth/session.ts？</span>
+                <span class="thread-gate-meta mono">write_file · +2 −1 · 命中规则 ask-write</span>
+                <div class="thread-gate-actions">
+                  <button class="button button-primary button-small">批准</button>
+                  <button class="button button-danger button-small">拒绝</button>
+                  <button class="button button-ghost button-small">查看 Diff</button>
+                </div>
+              </div>
+
+              <button class="thread-artifact thread-enter">
+                <span class="thread-artifact-pm">±</span>
+                <span class="thread-artifact-main">
+                  <span class="thread-artifact-title">session.ts</span>
+                  <span class="thread-artifact-meta mono">Diff · +2 −1</span>
+                </span>
+                <span class="thread-artifact-review review-in_review">待审查</span>
+              </button>
+
+              <div class="thread-msg thread-msg-assistant thread-enter">
+                <div class="thread-msg-head"><span class="thread-msg-role">AGENT</span><span class="thread-msg-state"><span class="thread-stream-dot"></span>流式输出中</span></div>
+                <div class="thread-msg-body">有效期改为读取 SESSION_TTL，默认 3600 秒，并在签发时校验 session:write 作用域。<span class="thread-cursor"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <form class="composer">
+            <div class="composer-box">
+              <textarea class="composer-input" rows="2" placeholder="继续这条线程…"></textarea>
+              <div class="composer-bar">
+                <label class="composer-pill"><span class="composer-pill-key">权限</span><select><option>ask</option></select></label>
+                <label class="composer-pill"><span class="composer-pill-key">路由</span><select><option>route-code · claude-sonnet</option></select></label>
+                <span class="composer-meta mono">Mock · running</span>
+                <span class="composer-spacer"></span>
+                <button class="composer-stop"><span class="composer-stop-square"></span></button>
+                <button class="composer-send">↑</button>
+              </div>
+            </div>
+            <div class="composer-hint mono">Enter 发送 · Shift+Enter 换行</div>
+          </form>
+        </div>
+      </main>
+
+      <aside class="right-panel">
+        <div class="right-panel-head">
+          <span class="right-panel-title mono">变更与运行时</span>
+          <span class="right-panel-sub mono">1 条未解决评论</span>
+          <span class="right-panel-spacer"></span>
+          <button class="icon-btn">✕</button>
+        </div>
+        <div class="right-tabs">
+          <button class="right-tab right-tab-active">Diff</button>
+          <button class="right-tab">产物<span class="tab-badge">2</span></button>
+          <button class="right-tab">审批<span class="tab-badge">1</span></button>
+          <button class="right-tab">Step</button>
+          <button class="right-tab">终端</button>
+        </div>
+        <div class="right-tab-body">
+          <div class="diff-tab">
+            <div class="diff-tab-head">
+              <span class="diff-tab-file mono">src/auth/session.ts</span>
+              <span class="diff-tab-meta mono">rev 2 · 1 条未解决</span>
+            </div>
+            <div class="diff-tab-scroll">
+              <div class="diff-viewer">
+                <div class="diff-viewer-head">
+                  <span class="mono">src/auth/session.ts</span>
+                  <span class="diff-head-right">
+                    <span class="diff-stats"><span class="diff-add">+2</span><span class="diff-del">-1</span></span>
+                    <span class="diff-fold-actions"><span class="diff-fold-count">已折叠 14 行</span><button class="button button-ghost button-small">展开全部</button></span>
+                  </span>
+                </div>
+                <div class="diff-hunk">
+                  <div class="diff-hunk-header mono">@@ -12,3 +12,4 @@</div>
+                  <div class="diff-fold-row"><span class="diff-fold-caret">›</span><span class="diff-fold-badge">14 行未变</span></div>
+                  <button class="diff-line-row diff-del"><span class="diff-gutter">12</span><span class="diff-line-mark">-</span><span class="diff-line-code">const ttl = 86400;</span></button>
+                  <button class="diff-line-row diff-add"><span class="diff-gutter">12</span><span class="diff-line-mark">+</span><span class="diff-line-code">const ttl = env.SESSION_TTL ?? 3600;<span class="comment-anchor">2</span></span></button>
+                  <button class="diff-line-row diff-add"><span class="diff-gutter">13</span><span class="diff-line-mark">+</span><span class="diff-line-code">assertTokenScope(token, "session:write");</span></button>
+                  <button class="diff-line-row diff-context"><span class="diff-gutter">14</span><span class="diff-line-mark"> </span><span class="diff-line-code">return issue(token, ttl);</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="diff-composer">
+              <div class="diff-composer-head">
+                <span class="mono">第 12-13 行 · new</span>
+                <span class="diff-composer-spacer"></span>
+                <div class="seg"><button aria-pressed="false">备注</button><button aria-pressed="true">问题</button><button>阻断</button></div>
+              </div>
+              <textarea class="inp" rows="2" placeholder="针对选中行写评论"></textarea>
+              <div class="diff-composer-actions">
+                <button class="button button-ghost button-small">取消</button>
+                <button class="button button-primary button-small">添加评论</button>
+              </div>
+            </div>
+            <div class="diff-comment-list">
+              <button class="diff-comment severity-issue">
+                <span class="diff-comment-head"><span>⚠</span><span class="mono">src/auth/session.ts:12-13</span><span class="diff-comment-time mono">2 分钟前</span></span>
+                <span class="diff-comment-body">默认值 3600 与文档里的 1800 不一致，确认以哪个为准。</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="statusbar">
+      <span class="sb-item"><span class="sb-dot sb-ready"></span>ready</span>
+      <span class="sb-item">任务 <b>running</b></span>
+      <span class="sb-item">待审批 <b>1</b></span>
+      <span class="sb-item">评论 <b>1</b></span>
+      <span class="sb-item">产物 <b>2</b></span>
+      <span class="sb-item">路由 <b>route-code</b></span>
+      <span class="sb-item">权限 <b>ask</b></span>
+      <span class="sb-spacer"></span>
+      <span class="sb-item sb-path mono">G:\agent-demo</span>
+      <span class="sb-item mono">core 0.1.0</span>
+      <span class="sb-item sb-keys mono">Ctrl+, 设置 · Ctrl+B 侧栏 · Ctrl+J 面板</span>
+    </footer>
+  </div>
+</div>
+
+<div class="frame-label">02 · 设置页（模型 / MCP / Arena 真实 RPC 绑定）</div>
+<div class="frame">
+  <div class="app" data-panel="closed" data-sidebar="open">
+    <header class="topbar">
+      <button class="icon-btn">☰</button>
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <div class="brand-text"><span class="brand-title mono">AGENT·CORE</span><span class="brand-subtitle mono">LOCAL AGENT CONSOLE</span></div>
+      </div>
+      <span class="topbar-divider"></span>
+      <div class="topbar-meta">
+        <span class="status-pill status-ready"><span class="status-dot"></span>ready</span>
+        <span class="meta-item mono">protocol 0.3.0 · mock</span>
+      </div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button class="chip-btn">Ping</button>
+        <button class="chip-btn">日志 18</button>
+        <button class="icon-btn">☾</button>
+        <button class="icon-btn icon-btn-active">⚙</button>
+        <button class="icon-btn">◨</button>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-head"><div><div class="panel-title">会话线程</div><div class="panel-subtitle mono">3 / 5 条</div></div><span style="flex:1"></span><button class="button button-primary button-small">新建</button></div>
+        <input class="sidebar-search" placeholder="搜索线程与内核任务">
+        <div class="thread-list">
+          <div class="thread-group"><div class="thread-group-label mono">今天</div>
+            <button class="thread-item thread-item-active"><span class="thread-dot task-dot-running"></span><span class="thread-item-body"><span class="thread-item-title">重构鉴权模块</span><span class="thread-item-meta mono"><span>2 分钟前</span><span>8 条</span></span></span></button>
+            <button class="thread-item"><span class="thread-dot task-dot-waiting_approval"></span><span class="thread-item-body"><span class="thread-item-title">修复登录超时</span><span class="thread-item-meta mono"><span>18 分钟前</span><span>5 条</span></span></span></button>
+          </div>
+        </div>
+        <button class="section-toggle" aria-expanded="false"><span class="section-caret">›</span>内核任务<span class="section-count mono">5</span><span class="section-note mono">展开</span></button>
+        <div class="sidebar-section-head"><span>Step 时间轴</span><span class="section-count mono">4</span></div>
+        <div class="timeline-scroll"><div class="timeline"><div class="timeline-node"><button class="timeline-row timeline-row-active-branch"><span class="timeline-rail" style="background:#C6FF3D"></span><span class="timeline-glyph glyph-completed">P</span><span class="timeline-content"><span class="timeline-primary"><span class="timeline-title">规划：拆分鉴权改造</span></span><span class="timeline-secondary"><span class="timeline-kind">plan</span><span class="timeline-status">完成</span></span></span></button></div></div></div>
+      </aside>
+
+      <main class="main">
+        <div class="settings-view">
+          <nav class="settings-nav">
+            <div class="settings-nav-head mono">SETTINGS</div>
+            <button class="settings-nav-item settings-nav-item-active"><span class="settings-nav-glyph">◈</span>模型</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">⛨</span>权限</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">▤</span>用量</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">⬡</span>插件</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">⇄</span>MCP</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">⚔</span>Arena</button>
+            <button class="settings-nav-item"><span class="settings-nav-glyph">⚙</span>运行时</button>
+            <div class="settings-nav-foot mono">MOCK ENGINE</div>
+          </nav>
+
+          <div class="settings-content">
+            <header class="settings-head">
+              <div>
+                <h2>模型</h2>
+                <p>Provider、路由与密钥。默认对话路由决定新线程使用的模型；角色路由决定规划/编码/审查各自用哪个模型。</p>
+              </div>
+              <span class="rpc-tag mono">model.config.get</span>
+            </header>
+
+            <section class="card">
+              <div class="card-head">
+                <h3>Provider</h3><span class="card-hint">revision 7 · 3 个</span><span class="card-spacer"></span>
+                <button class="button button-ghost button-small">刷新密钥状态</button>
+              </div>
+              <div class="card-body">
+                <div class="provider-grid">
+                  <div class="provider-card">
+                    <div class="provider-card-head"><span class="provider-card-name mono">Mock Provider</span><span class="badge badge-ok">mock</span><span class="card-spacer"></span><span class="badge badge-accent">本地模拟</span></div>
+                    <div class="provider-card-meta mono">latency 120ms</div>
+                    <div class="provider-card-models mono"><span class="provider-model">mock-reasoner<span class="provider-model-ctx">200k</span></span></div>
+                    <div class="provider-card-actions"><button class="button button-ghost button-small">测试连接</button><span class="badge badge-ok">200 · 120ms</span></div>
+                  </div>
+                  <div class="provider-card">
+                    <div class="provider-card-head"><span class="provider-card-name mono">Anthropic</span><span class="badge badge-ok">anthropic</span><span class="card-spacer"></span><span class="badge badge-warn">缺密钥</span></div>
+                    <div class="provider-card-meta mono">https://api.anthropic.com</div>
+                    <div class="provider-card-models mono"><span class="provider-model">claude-sonnet<span class="provider-model-ctx">200k</span></span><span class="provider-model">claude-haiku<span class="provider-model-ctx">200k</span></span></div>
+                    <div class="provider-card-key"><input class="inp" type="password" placeholder="粘贴 API Key（只写入 Core 内存）"><button class="button button-ghost button-small">保存</button></div>
+                    <div class="provider-card-actions"><button class="button button-ghost button-small">测试连接</button></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h3>MCP Server</h3><span class="card-hint">1 个 · ready</span><span class="card-spacer"></span><button class="button button-ghost button-small">刷新</button></div>
+              <div class="card-body">
+                <div class="mcp-list">
+                  <div class="mcp-card">
+                    <div class="mcp-card-head">
+                      <span class="mcp-name mono">filesystem</span><span class="badge badge-ok">ready</span>
+                      <span class="mcp-cmd mono">npx -y @modelcontextprotocol/server-filesystem .</span>
+                      <span class="card-spacer"></span>
+                      <button class="button button-ghost button-small">断开</button>
+                      <button class="button button-danger button-small">删除</button>
+                    </div>
+                    <div class="mcp-card-meta mono">protocol 2024-11-05 · filesystem 0.6.2 · 调用 3 / 失败 0 · 平均 42ms</div>
+                    <div class="mcp-tools">
+                      <button class="mcp-tool mcp-tool-active"><span class="mono">read_file</span><span class="mcp-tool-desc">Read a file from allowed roots</span></button>
+                      <button class="mcp-tool"><span class="mono">list_directory</span><span class="mcp-tool-desc">List entries</span></button>
+                    </div>
+                  </div>
+                </div>
+                <div class="mcp-result">
+                  <div class="mcp-result-head mono">completed · 38ms · ok</div>
+                  <pre class="mono">{"content":[{"type":"text","text":"package.json\nsrc/"}]}</pre>
+                </div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h3>Arena 参赛路由</h3><span class="card-hint">共 6 条 · 2 条就绪</span><span class="card-spacer"></span><button class="button button-ghost button-small">刷新</button></div>
+              <div class="card-body">
+                <div class="arena-routes">
+                  <button class="arena-route arena-route-on"><span class="arena-route-id mono">route-chat</span><span class="arena-route-model mono">mock / mock-reasoner</span><span class="arena-route-state">mock</span></button>
+                  <button class="arena-route"><span class="arena-route-id mono">route-code</span><span class="arena-route-model mono">anthropic / claude-sonnet</span><span class="arena-route-state">Provider anthropic 尚未配置 API Key</span></button>
+                </div>
+                <div class="arena-results" style="margin-top:10px">
+                  <div class="arena-result arena-result-win">
+                    <div class="arena-result-head"><span class="mono">route-chat</span><span class="badge badge-ok">completed</span><span class="card-spacer"></span><span class="mono">120ms</span></div>
+                    <div class="arena-result-body">[mock:mock-reasoner] 用三句话说明「写前快照」为什么能保证 Agent 可回溯。</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <span class="sb-item"><span class="sb-dot sb-ready"></span>ready</span>
+      <span class="sb-item">任务 <b>—</b></span>
+      <span class="sb-item">待审批 <b>0</b></span>
+      <span class="sb-spacer"></span>
+      <span class="sb-item sb-keys mono">Ctrl+, 设置 · Ctrl+B 侧栏 · Ctrl+J 面板</span>
+    </footer>
+  </div>
+</div>
+
+</body>
+</html>

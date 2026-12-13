@@ -1,0 +1,14 @@
+{
+  "name": "@agent-demo/desktop-tauri",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Tauri 壳 spike：Rust 侧拉起 Core + 复用 Electron 版 renderer",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-web.mjs",
+    "dev": "pnpm prepare:web && npx --yes @tauri-apps/cli@^2 dev",
+    "build:bin": "pnpm prepare:web && npx --yes @tauri-apps/cli@^2 build --no-bundle",
+    "build": "pnpm prepare:web && npx --yes @tauri-apps/cli@^2 build",
+    "measure": "node scripts/measure.mjs",
+    "probe": "node scripts/probe-renderer.mjs"
+  }
+}

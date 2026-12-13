@@ -1,0 +1,154 @@
+/* =====================================================================
+ * system.css · 系统级表面：崩溃兜底屏 + 懒加载骨架
+ *
+ * 这两块只关心「界面还没准备好 / 已经挂了」，不承载业务信息，
+ * 所以单独成文件，不混进 shell / panels。
+ * ===================================================================== */
+
+/* ---------------- 崩溃屏 ---------------- */
+
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  overflow: auto;
+  background: var(--bg);
+  /* 只留一团极淡的中心提亮，把视线收到崩溃卡上。
+   * 刻意不用扫描线条纹：满屏条纹是装饰性噪声，崩溃时更需要安静。 */
+  background-image: radial-gradient(
+    120% 90% at 50% 0%,
+    var(--overlay-hover) 0%,
+    transparent 62%
+  );
+}
+
+.crash-frame {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 28px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: var(--elev-3);
+}
+
+.crash-tag {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border: var(--hairline) solid var(--danger-line);
+  border-radius: var(--radius-pill);
+  color: var(--danger);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.14em;
+}
+
+.crash-title {
+  margin: 0;
+  font: 600 var(--fs-2xl)/1.3 var(--font-sans);
+  color: var(--text);
+}
+
+.crash-title:focus-visible {
+  outline: 2px solid var(--line-focus);
+  outline-offset: 6px;
+  border-radius: var(--radius-xs);
+}
+
+.crash-desc {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.crash-reason {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* 错误文本要能被选中复制——别在这里加 user-select: none */
+  user-select: text;
+}
+
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.crash-stack summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.crash-stack pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.crash-foot {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+}
+
+/* ---------------- 懒加载骨架 ---------------- */
+
+.skeleton-line {
+  display: block;
+  height: 10px;
+  margin: 0 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--overlay-hover);
+  animation: skeleton-pulse 1.5s var(--ease-in-out) infinite;
+}
+
+.skeleton-line-wide {
+  width: 82%;
+}
+
+.skeleton-line-short {
+  width: 46%;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.right-panel-skeleton {
+  padding: 16px 14px;
+}
+
+.settings-skeleton {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 18px;
+}

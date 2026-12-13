@@ -1,0 +1,448 @@
+/* =====================================================================
+ * primitives.css · 原语层（无组件语义的原子能力）
+ *
+ * 这里只放三类东西，供上层组件组合使用：
+ *   1. 滚动边缘羽化（纯 CSS 滚动驱动，零 JS）
+ *   2. 弹簧/按压微交互工具类
+ *   3. 视网膜屏线宽补偿
+ *   4. HUD 仪表框与空态准星
+ *   5. 标题错位闪动
+ *
+ * 来源说明（详见 THIRD_PARTY_NOTICES.md）：
+ *   - 滚动羽化的 8 停靠点非线性 α 序列、双环层级阴影与「同心圆角」
+ *     思路来自 Caho1/open-claude-ui（MIT）。
+ *   - HUD 仪表框取 mdrbx/nerv-ui 的 MonitorOverlay 观感（MIT）：
+ *     上游用 20 余个子元素绘制，这里改写为两个伪元素的多层渐变，
+ *     并把 framer-motion 驱动的扫掠换成纯 CSS keyframes。
+ *   - 标题错位闪动的思路来自 GitSquared/edex-ui 开机画面（GPL-3.0）。
+ *     因许可不兼容，**未复制任何代码**，按「两片 clip-path + 反向
+ *     横移」的原理重写。
+ * 三者均未引入 Tailwind / framer-motion / lucide-react。
+ * ===================================================================== */
+
+/* ---------------- 1. 滚动边缘羽化 ----------------
+ * 用 @property 把遮罩长度注册成可插值的 <length>，再用 scroll() 时间轴
+ * 驱动它：滚动到顶/底时对应边自动收为 0，不需要 scroll 事件监听。
+ *
+ * 为什么要 8 个停靠点而不是 2 个：线性透明→不透明在深色底上会看出
+ * 明显色阶断层（banding），按 x^1.5 幂律排 α 后视觉上才是「渐隐」。
+ */
+
+@property --sf-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sf-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sf-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sf-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sf-top-in {
+  from {
+    --sf-top: 0px;
+  }
+  to {
+    --sf-top: var(--scroll-fade-size, 28px);
+  }
+}
+
+@keyframes sf-bottom-in {
+  from {
+    --sf-bottom: var(--scroll-fade-size, 28px);
+  }
+  to {
+    --sf-bottom: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll(self block)) {
+  .scroll-fade-y {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgba(0, 0, 0, 0.051) calc(var(--sf-top, 0px) * 0.15),
+      rgba(0, 0, 0, 0.149) calc(var(--sf-top, 0px) * 0.3),
+      rgba(0, 0, 0, 0.302) calc(var(--sf-top, 0px) * 0.45),
+      rgba(0, 0, 0, 0.502) calc(var(--sf-top, 0px) * 0.6),
+      rgba(0, 0, 0, 0.702) calc(var(--sf-top, 0px) * 0.75),
+      rgba(0, 0, 0, 0.851) calc(var(--sf-top, 0px) * 0.87),
+      #000 var(--sf-top, 0px),
+      #000 calc(100% - var(--sf-bottom, 0px)),
+      rgba(0, 0, 0, 0.851)
+        calc(100% - (var(--sf-bottom, 0px) * 0.87)),
+      rgba(0, 0, 0, 0.702) calc(100% - (var(--sf-bottom, 0px) * 0.75)),
+      rgba(0, 0, 0, 0.502) calc(100% - (var(--sf-bottom, 0px) * 0.6)),
+      rgba(0, 0, 0, 0.302) calc(100% - (var(--sf-bottom, 0px) * 0.45)),
+      rgba(0, 0, 0, 0.149) calc(100% - (var(--sf-bottom, 0px) * 0.3)),
+      rgba(0, 0, 0, 0.051) calc(100% - (var(--sf-bottom, 0px) * 0.15)),
+      transparent 100%
+    );
+    /* 顺序不能换：animation 简写会重置 animation-timeline */
+    animation: sf-top-in 1ms linear both, sf-bottom-in 1ms linear both;
+    animation-duration: auto, auto;
+    animation-timeline: scroll(self block), scroll(self block);
+    animation-range: 0 var(--scroll-fade-size, 28px),
+      calc(100% - var(--scroll-fade-size, 28px)) 100%;
+  }
+
+  /* 横向：标签条、键位条、表格横向滚动 */
+  .scroll-fade-x {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      rgba(0, 0, 0, 0.302) calc(var(--sf-left, 0px) * 0.45),
+      #000 var(--sf-left, 0px),
+      #000 calc(100% - var(--sf-right, 0px)),
+      rgba(0, 0, 0, 0.302) calc(100% - (var(--sf-right, 0px) * 0.45)),
+      transparent 100%
+    );
+    animation: sf-left-in 1ms linear both, sf-right-in 1ms linear both;
+    animation-duration: auto, auto;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0 var(--scroll-fade-size, 28px),
+      calc(100% - var(--scroll-fade-size, 28px)) 100%;
+  }
+}
+
+@keyframes sf-left-in {
+  from {
+    --sf-left: 0px;
+  }
+  to {
+    --sf-left: var(--scroll-fade-size, 28px);
+  }
+}
+
+@keyframes sf-right-in {
+  from {
+    --sf-right: var(--scroll-fade-size, 28px);
+  }
+  to {
+    --sf-right: 0px;
+  }
+}
+
+/* ---------------- 2. 弹簧与按压 ----------------
+ * 弹簧用 linear() 采样串，不是 cubic-bezier——贝塞尔永远无法过冲回弹。
+ */
+
+.enter-rise {
+  animation: enter-rise var(--dur-enter) var(--ease-enter) both;
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+.enter-pop {
+  animation: enter-pop var(--dur-enter) var(--ease-pop) both;
+}
+
+@keyframes enter-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* 按压：60ms 塌陷、松手用弹簧复位（transition 无法区分两段，故用 animation） */
+.pressable {
+  transition: transform var(--dur-0) var(--ease-press),
+    background-color var(--dur-1) var(--ease-swift),
+    border-color var(--dur-1) var(--ease-swift);
+}
+
+.pressable:active {
+  transform: scale(0.975);
+}
+
+/* ---------------- 3. 线宽与圆角 ----------------
+ * 1px 边框在 DPR≥1.5 的屏上是 1.5~2 物理像素，看着「发胖」。
+ * 用 --hairline（DPR 感知）而不是写死 1px。
+ */
+
+.hair-b {
+  border-bottom: var(--hairline) solid var(--line);
+}
+
+.hair-t {
+  border-top: var(--hairline) solid var(--line);
+}
+
+/* 同心圆角：父容器圆角 R、内边距 P 时，子级应为 R − P，否则内外弧线对不齐 */
+.radius-nested {
+  border-radius: var(--radius-nested);
+}
+
+/* ---------------- 4. 文字揭示 ----------------
+ * 流式首段/新消息用「模糊消解」而不是位移，避免文字在移动中无法阅读。
+ */
+
+.blur-in {
+  animation: blur-in var(--dur-3) var(--ease-out) both;
+}
+
+@keyframes blur-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+/* ---------------- 5. HUD 仪表框 ----------------
+ * 语法取自 mdrbx/nerv-ui 的 MonitorOverlay（MIT）：内框 + 四角括角 +
+ * 刻度尺 + 扫描线 + 扫掠光带。上游用 20 多个子 div 逐条绘制，并用
+ * framer-motion 动画化扫掠；这里压缩成两个伪元素的多层渐变——
+ * 宿主元素一行 class 即可，不改 DOM，不加依赖。
+ *
+ * 只用 ::before / ::after，所以 .hud-frame 与 .hud-cross 互斥，
+ * 且宿主元素自身不得占用这两个伪元素。
+ */
+
+.hud-frame {
+  position: relative;
+  isolation: isolate;
+}
+
+/* 内框 + 刻度尺 + 扫描线 */
+.hud-frame::before {
+  content: '';
+  position: absolute;
+  inset: var(--hud-inset);
+  z-index: 2;
+  pointer-events: none;
+  border: var(--hairline) solid var(--hud-line);
+  /* 第二道内环：上游的 inner frame，靠 inset 阴影实现，不额外占元素 */
+  box-shadow: inset 0 0 0 var(--hairline) var(--hud-glow);
+  background-image:
+    /* 左轨刻度 */
+    repeating-linear-gradient(
+      180deg,
+      var(--hud-tick) 0 var(--hairline),
+      transparent var(--hairline) var(--hud-tick-gap)
+    ),
+    /* 右轨刻度 */
+    repeating-linear-gradient(
+      180deg,
+      var(--hud-tick) 0 var(--hairline),
+      transparent var(--hairline) var(--hud-tick-gap)
+    ),
+    /* 磷光扫描线 */
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 calc(var(--hud-scan-gap) - 1px),
+      var(--hud-scanline) calc(var(--hud-scan-gap) - 1px) var(--hud-scan-gap)
+    );
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-position: left 5px top 14%, right 5px top 14%, 0 0;
+  background-size: var(--hud-hairline-len) 72%, var(--hud-hairline-len) 72%, 100% 100%;
+}
+
+/* 扫掠光带：只动 top，单元素、低面积，不会因 blur/混合模式拖慢合成 */
+.hud-frame::after {
+  content: '';
+  position: absolute;
+  left: var(--hud-inset);
+  right: var(--hud-inset);
+  height: 84px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--hud-sweep) 46%,
+    transparent 100%
+  );
+  filter: blur(3px);
+  animation: hud-sweep var(--hud-sweep-dur) linear infinite;
+}
+
+@keyframes hud-sweep {
+  from {
+    top: -18%;
+  }
+  to {
+    top: 104%;
+  }
+}
+
+/* 空态准星：十字导轨 + 中心辉光 + 四角括角。
+ * 只给「没有内容的地方」用——导轨会穿过行内文字，正文区禁用。 */
+.hud-cross {
+  position: relative;
+  isolation: isolate;
+}
+
+.hud-cross::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* 负层级 + 父级 isolation：压在内容之下、背景之上。
+   * 不能用 z-index:0——那样会盖住文字；也不能没有 z-index——绝对定位
+   * 元素默认就画在行内内容之上。 */
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    /* 竖向导轨 @12% / 50% / 88% */
+    linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(12% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(12% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(12% + (var(--hairline) / 2)),
+      transparent calc(12% + (var(--hairline) / 2)),
+      transparent calc(50% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(50% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(50% + (var(--hairline) / 2)),
+      transparent calc(50% + (var(--hairline) / 2)),
+      transparent calc(88% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(88% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(88% + (var(--hairline) / 2)),
+      transparent calc(88% + (var(--hairline) / 2))
+    ),
+    /* 横向导轨 @16% / 50% / 84% */
+    linear-gradient(
+      180deg,
+      transparent 0,
+      transparent calc(16% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(16% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(16% + (var(--hairline) / 2)),
+      transparent calc(16% + (var(--hairline) / 2)),
+      transparent calc(50% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(50% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(50% + (var(--hairline) / 2)),
+      transparent calc(50% + (var(--hairline) / 2)),
+      transparent calc(84% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(84% - (var(--hairline) / 2)),
+      var(--hud-tick) calc(84% + (var(--hairline) / 2)),
+      transparent calc(84% + (var(--hairline) / 2))
+    ),
+    radial-gradient(circle at center, var(--hud-glow) 0, transparent 58%),
+    /* 四角括角：每角两条，共 8 层 */
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line)),
+    linear-gradient(var(--hud-line), var(--hud-line));
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat,
+    no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, center, left top, left top, right top, right top,
+    left bottom, left bottom, right bottom, right bottom;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 20px var(--hairline),
+    var(--hairline) 20px, 20px var(--hairline), var(--hairline) 20px,
+    20px var(--hairline), var(--hairline) 20px, 20px var(--hairline),
+    var(--hairline) 20px;
+}
+
+/* ---------------- 6. 标题错位闪动（glitch） ----------------
+ * 来自 GitSquared/edex-ui 的开机画面观感（GPL-3.0，未复制代码，
+ * 按「两片 clip-path + 50ms 反向横移」的思路重写）。
+ * 只用于短标语，不能作用于成段文字——会破坏可读性。
+ */
+
+.glitch-mark {
+  position: relative;
+  display: inline-block;
+}
+
+.glitch-mark::before,
+.glitch-mark::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* 静息时完全不可见：只在悬停/聚焦时才让两片错位露出来。
+   * 若把 opacity 写进 keyframes，暂停时会停在首帧而不是归零。 */
+  opacity: 0;
+}
+
+.glitch-mark::before {
+  clip-path: polygon(100% 0%, 100% 42%, 0% 42%, 0% 0%);
+  animation: glitch-top 50ms linear infinite alternate-reverse;
+}
+
+.glitch-mark::after {
+  clip-path: polygon(100% 58%, 100% 100%, 0% 100%, 0% 58%);
+  animation: glitch-bottom 50ms linear infinite alternate-reverse;
+}
+
+@keyframes glitch-top {
+  from {
+    transform: translate(-1px, -1px);
+  }
+  to {
+    transform: translate(1px, -2px);
+  }
+}
+
+@keyframes glitch-bottom {
+  from {
+    transform: translate(1px, 2px);
+  }
+  to {
+    transform: translate(-2px, 1px);
+  }
+}
+
+/* 只在悬停/聚焦时抖动，静息时保持完全可读 */
+.glitch-mark::before,
+.glitch-mark::after {
+  animation-play-state: paused;
+}
+
+.glitch-mark:hover::before,
+.glitch-mark:hover::after,
+.glitch-mark:focus-visible::before,
+.glitch-mark:focus-visible::after {
+  animation-play-state: running;
+}
+
+.glitch-mark:hover::before,
+.glitch-mark:hover::after {
+  opacity: 0.55;
+}
+
+.glitch-mark:focus-visible::before,
+.glitch-mark:focus-visible::after {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter-rise,
+  .enter-pop,
+  .blur-in {
+    animation: none;
+  }
+
+  .pressable:active {
+    transform: none;
+  }
+
+  .hud-frame::after,
+  .glitch-mark::before,
+  .glitch-mark::after {
+    animation: none;
+    opacity: 0;
+  }
+}

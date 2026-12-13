@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>滚动羽化 / 弹簧缓动 · 实机校验</title>
+    <link rel="stylesheet" href="../apps/desktop/src/styles.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font: 13px var(--font-sans);
+      }
+      .row {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        margin-top: 16px;
+      }
+      .box {
+        width: 300px;
+        height: 220px;
+        padding: 10px 12px;
+        overflow-y: auto;
+        background: var(--surface-panel);
+        border-radius: var(--radius);
+        box-shadow: var(--elev-1);
+      }
+      .box p {
+        margin: 0 0 10px;
+        padding: 6px 8px;
+        background: var(--surface-raised);
+        border-radius: var(--radius-sm);
+        color: var(--text-muted);
+        font: 11px var(--font-mono);
+      }
+      .panel {
+        width: 300px;
+        padding: 12px;
+        background: var(--surface-panel);
+        border-radius: var(--radius);
+        box-shadow: var(--elev-2);
+      }
+      .panel b {
+        display: block;
+        margin-bottom: 10px;
+        color: var(--accent);
+      }
+      .ball {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--accent);
+        animation: travel 900ms var(--ease-spring-snap) infinite alternate;
+      }
+      @keyframes travel {
+        to {
+          transform: translateX(230px);
+        }
+      }
+      .pill {
+        display: inline-block;
+        margin: 4px 6px 0 0;
+        padding: 3px 9px;
+        border-radius: var(--radius-pill);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font: 11px var(--font-mono);
+      }
+      .hair {
+        margin-top: 12px;
+        padding-bottom: 8px;
+        border-bottom: var(--hairline) solid var(--line);
+        color: var(--text-dim);
+        font: 11px var(--font-mono);
+      }
+      #report {
+        margin-top: 14px;
+        padding: 10px 12px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-inset);
+        color: var(--text-muted);
+        font: 11px/1.7 var(--font-mono);
+      }
+      .ok {
+        color: var(--accent);
+      }
+      .bad {
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pill">primitives.css · 实机校验</div>
+    <div class="row">
+      <div class="box scroll-fade-y" id="box">
+        <p>row 01 · 顶边应完全清晰（滚动到顶）</p>
+        <p>row 02 · 滚入内容后出现 28px 羽化</p>
+        <p>row 03 · α 按 x^1.5 递增，无断层</p>
+        <p>row 04 · 2121212121212121</p>
+        <p>row 05 · 5c5c5c5c5c5c5c5c5c5c</p>
+        <p>row 06 · 断层测试：细密横线在此</p>
+        <p>row 07 · ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁</p>
+        <p>row 08 · 滚到底部时下边恢复清晰</p>
+        <p>row 09 · 尾部占位</p>
+        <p>row 10 · 尾部占位</p>
+        <p>row 11 · 尾部占位</p>
+        <p>row 12 · 尾部占位</p>
+      </div>
+
+      <div class="panel">
+        <b>弹簧缓动 linear()</b>
+        <div class="ball" id="ball"></div>
+        <div class="hair" id="hairline">--hairline 实测</div>
+        <div style="margin-top: 10px; color: var(--text-dim); font: 11px var(--font-mono)">
+          --ease-spring-snap 在动，注意两端过冲
+        </div>
+      </div>
+    </div>
+
+    <div id="report">探测中…</div>
+
+    <script>
+      const box = document.getElementById('box')
+      const report = document.getElementById('report')
+
+      // 滚到中间，使上下两条羽化同时激活
+      box.scrollTop = 90
+
+      // 必须等时间轴真正激活（首帧布局后滚动范围才确定），
+      // 立刻读会拿到 pending 状态的 0px——这是 runtime 顺序问题，不是样式问题。
+      setTimeout(() => {
+        const cs = getComputedStyle(box)
+        const top = cs.getPropertyValue('--sf-top').trim()
+        const bottom = cs.getPropertyValue('--sf-bottom').trim()
+        const mask = cs.maskImage || cs.webkitMaskImage || 'none'
+        const supportsTimeline = CSS.supports('animation-timeline', 'scroll(self block)')
+        const supportsProperty =
+          !!window.CSSPropertyRule ||
+          CSS.supports('animation-timeline', 'scroll()')
+        const hair = getComputedStyle(document.getElementById('hairline'))
+          .borderBottomWidth
+        const dpr = window.devicePixelRatio
+
+        const ok = (v) => `<span class="${v ? 'ok' : 'bad'}">${v ? 'PASS' : 'FAIL'}</span>`
+        const hasFade = top !== '0px' && bottom !== '0px'
+        const hasMask = mask.includes('linear-gradient')
+
+        report.innerHTML = `
+          scroll(self block) 支持: ${ok(supportsTimeline)} ·
+          @property 支持: ${ok(supportsProperty)}<br />
+          滚动后 --sf-top = ${top || '(空)'} / --sf-bottom = ${bottom || '(空)'}
+          → 双端羽化 ${ok(hasFade)}<br />
+          mask-image 已生成: ${ok(hasMask)}（长度 ${mask.length}）<br />
+          --hairline 实际边框宽度 = ${hair} · DPR = ${dpr}
+        `
+      }, 260)
+    </script>
+  </body>
+</html>

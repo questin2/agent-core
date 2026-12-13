@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AGENT·CORE · 个人 Agent 工作台</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="AGENT·CORE 桌面版布局原型：左侧任务列表、居中对话列、右侧 Diff 与终端面板，附与后端协议 0.3.0 对齐的设置页（模型 / 权限 / 用量 / 插件 / MCP / 运行时）。使用演示数据。">
+<style>
+:root{--bg:#0A0C0D;--sb:#0D1011;--pn:#111517;--pn2:#161A1D;--ln:rgba(255,255,255,.07);--l2:rgba(255,255,255,.14);--tx:#E8ECE9;--mu:#8B9590;--dm:#5E6763;--sg:#C6FF3D;--sd:rgba(198,255,61,.1);--wn:#FFC857;--wd:rgba(255,200,87,.08);--bd:#FF5C5C;--dd:rgba(255,92,92,.09);
+--mo:"JetBrains Mono",ui-monospace,"SF Mono",Cascadia,Consolas,monospace;--sa:Inter,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--eo:cubic-bezier(.16,1,.3,1);color-scheme:dark;box-sizing:border-box}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:400 14.5px/1.7 var(--sa);overflow:hidden}
+button,textarea,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sg);outline-offset:2px}
+[hidden]{display:none!important}
+.skip{position:absolute;left:-999px;top:8px;z-index:30;background:var(--sg);color:#0A0D05;padding:6px 12px;border-radius:8px;font:500 13px var(--sa);text-decoration:none}
+.skip:focus{left:8px}
+.sp{flex:1}.mono{font-family:var(--mo)}
+/* ---------- 侧边栏 ---------- */
+.app{flex:1;min-height:0;display:flex;padding-top:env(safe-area-inset-top,0)}
+.sb{width:260px;flex:none;background:var(--sb);border-right:1px solid var(--ln);display:flex;flex-direction:column;transition:margin .4s var(--eo)}
+.app.sc .sb{margin-left:-260px}
+.sh{display:flex;align-items:center;gap:8px;padding:14px 14px 8px}
+.lg{font:500 12px var(--mo);letter-spacing:.14em;display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--sg);box-shadow:0 0 10px var(--sg);animation:p 2.4s ease-in-out infinite;flex:none}
+@keyframes p{50%{opacity:.35}}
+.ib{background:none;border:0;color:var(--mu);cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;transition:.16s;flex:none}
+.ib:hover{background:rgba(255,255,255,.06);color:var(--tx)}
+.ib[aria-pressed=true]{color:var(--sg)}
+.nw{margin:6px 10px;display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--l2);border-radius:10px;background:none;cursor:pointer;font-size:14px;transition:.2s var(--eo)}
+.nw:hover{border-color:var(--sg);box-shadow:0 0 0 3px var(--sd)}
+.nw .pl{color:var(--sg)}
+.se{margin:4px 10px 8px;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:7px 12px;outline:none;font-size:13px}
+.se:focus{border-color:var(--l2)}
+.sl{flex:1;overflow:auto;padding:0 6px}
+.sl h6{font:500 11px var(--mo);color:var(--mu);letter-spacing:.1em;margin:14px 10px 4px}
+.th{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--mu);font-size:14px;transition:.16s}
+.th:hover{background:rgba(255,255,255,.04);color:var(--tx)}
+.th.on{background:rgba(255,255,255,.07);color:var(--tx)}
+.th .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st0{width:7px;height:7px;border-radius:50%;background:#3A4240;flex:none}
+.st0.run{background:var(--sg);animation:p 1.2s infinite}.st0.wait{background:var(--wn)}.st0.fail{background:var(--bd)}
+.me{display:flex;gap:10px;align-items:center;padding:10px 10px 12px 14px;border-top:1px solid var(--ln);font-size:13px;color:var(--mu)}
+.av{width:28px;height:28px;border-radius:8px;border:1px solid var(--l2);display:grid;place-items:center;font:500 12px var(--mo);color:var(--sg);flex:none}
+.ws{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mo)}
+/* ---------- 主区 ---------- */
+.mn{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.tb{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none}
+.tb .ti{font-size:14px;color:var(--mu);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chip{font:12px var(--mo);border:1px solid var(--ln);border-radius:20px;padding:3px 10px;color:var(--mu);background:none;white-space:nowrap}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.tl{flex:1;overflow:auto;scroll-behavior:smooth;padding:12px 20px}
+.col{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.col:focus{outline:none}
+.m{animation:in .5s var(--eo)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.u{align-self:flex-end;max-width:85%;background:var(--pn);border:1px solid var(--ln);border-radius:16px 16px 4px 16px;padding:9px 15px}
+.u .att{display:block;margin-top:6px;font:11.5px var(--mo);color:var(--mu)}
+.a{white-space:pre-wrap}
+.cur{display:inline-block;width:7px;height:15px;background:var(--sg);vertical-align:-2px;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+.tc{border:1px solid var(--ln);border-radius:10px;background:var(--pn);font:12.5px var(--mo)}
+.tc .h{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;color:var(--mu);width:100%;background:none;border:0;text-align:left}
+.tc .h i{font-style:normal;color:var(--sg)}.tc .h i.x{color:var(--bd)}.tc .h i.w{color:var(--wn)}
+.tc .h em{margin-left:auto;font-style:normal;font-size:11px}
+.tc .bd{display:none;padding:8px 12px;border-top:1px solid var(--ln);color:var(--mu)}
+.tc.open .bd{display:block}
+.spin{width:10px;height:10px;border:1.5px solid var(--l2);border-top-color:var(--sg);border-radius:50%;animation:r .8s linear infinite;flex:none}
+@keyframes r{to{transform:rotate(360deg)}}
+.gt{border:1px solid rgba(255,200,87,.5);border-radius:12px;padding:14px 16px;background:rgba(255,200,87,.04)}
+.gt.deny{border-color:rgba(255,92,92,.45);background:rgba(255,92,92,.04)}
+.gt.ok{border-color:rgba(198,255,61,.4);background:rgba(198,255,61,.04)}
+.gt .rk{font:11px var(--mo);color:var(--wn);letter-spacing:.1em}
+.gt.deny .rk{color:var(--bd)}.gt.ok .rk{color:var(--sg)}
+.gt h3{margin:2px 0 2px;font:500 16px var(--sa);position:relative;display:inline-block}
+.gt p{margin:0 0 12px;color:var(--mu);font-size:13px}
+.gt p:last-child{margin-bottom:0}
+.btn{font:500 13px var(--sa);padding:7px 16px;border:1px solid var(--l2);border-radius:8px;background:none;cursor:pointer;margin-right:8px;transition:.16s var(--eo);white-space:nowrap}
+.btn:hover{border-color:var(--sg)}.btn:active{transform:scale(.97)}
+.btn.p{background:var(--sg);color:#0A0D05;border-color:var(--sg)}.btn.p:hover{box-shadow:0 0 20px rgba(198,255,61,.3)}
+.btn.d:hover{border-color:var(--bd);color:var(--bd)}
+.btn.sm{padding:4px 10px;font-size:12px;margin-right:4px}
+.btn:disabled{opacity:.4;cursor:default;box-shadow:none;transform:none;border-color:var(--l2)}
+.gl.go::before,.gl.go::after{content:attr(data-t);position:absolute;left:0;top:0;pointer-events:none}
+.gl.go::before{color:var(--sg);animation:g1 .36s steps(2) 1}.gl.go::after{color:var(--bd);animation:g2 .36s steps(2) 1}
+@keyframes g1{0%{transform:translate(-3px,0)}50%{transform:translate(2px,-1px)}100%{transform:none;opacity:0}}
+@keyframes g2{0%{transform:translate(3px,0)}50%{transform:translate(-2px,1px)}100%{transform:none;opacity:0}}
+.af{display:flex;align-items:center;gap:12px;border:1px solid var(--l2);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--pn);transition:.2s var(--eo);max-width:360px;text-align:left;color:inherit}
+.af:hover{border-color:var(--sg);transform:translateY(-2px)}
+.af b{font:500 14px var(--sa)}.af small{display:block;color:var(--mu);font:12px var(--mo)}
+.af .pm{font-size:20px;color:var(--sg)}
+.ad{color:var(--sg)}.dl{color:var(--bd)}
+.plan{border:1px solid var(--ln);border-radius:10px;background:var(--pn);padding:10px 12px;font:12.5px var(--mo);color:var(--mu)}
+.plan .ph{display:flex;gap:8px;align-items:center;margin-bottom:6px;color:var(--tx);font:500 12px var(--mo);letter-spacing:.06em}
+.plan .ph em{margin-left:auto;font-style:normal;color:var(--mu);font-size:11px}
+.plan .stp{display:flex;gap:8px;align-items:center;padding:3px 0}
+.plan .stp i{font-style:normal;width:14px;text-align:center;color:var(--dm)}
+.plan .stp.done i{color:var(--sg)}.plan .stp.run i{color:var(--wn)}
+.plan .stp span{flex:1;color:var(--tx)}.plan .stp em{font-style:normal;font-size:11px}
+figure{margin:0}
+.shot{border:1px solid var(--ln);border-radius:10px;background:var(--pn);padding:10px;max-width:420px}
+.shot svg{display:block;width:100%;height:auto;border-radius:6px}
+.shot figcaption{margin-top:6px;font:11.5px var(--mo);color:var(--mu)}
+/* ---------- 空态与输入区 ---------- */
+.hero{display:none;text-align:center;margin-bottom:22px}
+.hero h1{font:600 30px/1.3 var(--sa);letter-spacing:-.02em;margin:0 0 6px}
+.hero p{margin:0;color:var(--mu);font:13px var(--mo)}
+.mn.em #v-chat{justify-content:center;padding-bottom:6vh}
+.mn.em .tl{display:none}
+.mn.em .hero{display:block;animation:in .7s var(--eo)}
+.cp{padding:8px 20px 16px;width:100%}
+.bx{max-width:720px;margin:0 auto;border:1px solid var(--l2);border-radius:16px;background:var(--pn);transition:.3s var(--eo)}
+.bx:focus-within{border-color:var(--sg);box-shadow:0 0 0 3px var(--sd)}
+textarea{width:100%;background:none;border:0;resize:none;padding:14px 16px 4px;outline:none;min-height:54px;max-height:180px}
+.tools{display:flex;gap:6px;align-items:center;padding:4px 8px 8px;font:12px var(--mo);color:var(--mu);flex-wrap:wrap}
+.tools .pill{background:none;border:1px solid var(--ln);border-radius:8px;padding:4px 9px;color:var(--mu);cursor:pointer;font:12px var(--mo)}
+.tools .pill:hover{color:var(--tx);border-color:var(--l2)}
+.tools .pill[aria-pressed=true]{color:var(--sg);border-color:rgba(198,255,61,.35);background:var(--sd)}
+.sd2{width:34px;height:34px;border-radius:10px;border:0;background:var(--sg);color:#0A0D05;cursor:pointer;font-size:16px;transition:.16s;flex:none}
+.sd2:hover{box-shadow:0 0 18px rgba(198,255,61,.4)}.sd2:disabled{opacity:.35}.sd2.stop{background:var(--bd);color:#fff}
+.sug{display:none;max-width:720px;margin:14px auto 0;gap:8px;flex-wrap:wrap;justify-content:center}
+.mn.em .sug{display:flex}
+.sug button{background:none;border:1px solid var(--ln);border-radius:20px;padding:6px 14px;color:var(--mu);cursor:pointer;font-size:13px;transition:.2s var(--eo)}
+.sug button:hover{color:var(--tx);border-color:var(--sg);transform:translateY(-2px)}
+/* ---------- 右侧面板 ---------- */
+.pl{width:0;flex:none;overflow:hidden;border-left:1px solid transparent;background:var(--sb);transition:width .5s var(--eo)}
+.app.po .pl{width:420px;border-color:var(--ln)}
+.pi{width:420px;height:100%;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:8px;padding:0 8px 0 16px;height:48px;border-bottom:1px solid var(--ln);font:500 13px var(--mo);flex:none}
+.tabs{display:flex;gap:4px;padding:8px 12px 0;flex:none}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;color:var(--mu);cursor:pointer;font:12px var(--mo)}
+.tab.on{color:var(--sg);border-color:var(--sg)}
+.pn{display:none;flex:1;overflow:auto;padding:12px 0;font:12.5px/1.8 var(--mo)}
+.pn.on{display:block}
+.emp{color:var(--mu);padding:20px 16px}
+.l{display:flex;white-space:pre;cursor:pointer;width:100%;background:none;border:0;text-align:left;padding:0;font:inherit;color:inherit}
+.l:hover{background:rgba(255,255,255,.04)}
+.l .n{width:36px;text-align:right;color:var(--mu);padding-right:10px;flex:none}
+.l.a{background:var(--sd);color:var(--sg)}.l.d{background:var(--dd);color:var(--bd)}
+.l.h{color:var(--mu);cursor:default}.l.c .n{color:var(--wn)}
+.cbx{margin:4px 14px 6px 36px;border:1px solid var(--wn);border-radius:8px;padding:8px;background:var(--pn)}
+.cbx textarea{border:1px solid var(--ln);border-radius:6px;padding:6px;min-height:44px;font:12px var(--mo)}
+.cm{margin:8px 16px;border-left:2px solid var(--wn);padding:2px 10px;font:12px/1.6 var(--mo)}
+.cm small{color:var(--mu)}
+.pf{padding:10px 16px;border-top:1px solid var(--ln)}
+.tm div.ok{color:var(--sg)}.tm{padding:12px 16px}
+/* ---------- 状态栏 ---------- */
+.st{flex:none;height:26px;display:flex;align-items:center;gap:14px;padding:0 12px;border-top:1px solid var(--ln);background:var(--sb);font:11.5px var(--mo);color:var(--mu);white-space:nowrap;overflow:hidden}
+.st b{color:var(--tx);font-weight:500}
+.st .sb-i{display:flex;gap:6px;align-items:center}
+.st .warn{color:var(--wn)}
+/* ---------- 设置页 ---------- */
+.set{flex:1;min-height:0;display:flex}
+.sn{width:188px;flex:none;border-right:1px solid var(--ln);padding:14px 8px;overflow:auto}
+.sn h6{font:500 11px var(--mo);color:var(--mu);letter-spacing:.1em;margin:6px 10px 8px}
+.sn button{display:flex;gap:9px;align-items:center;width:100%;padding:8px 10px;border:0;background:none;border-radius:8px;color:var(--mu);cursor:pointer;font-size:13.5px;text-align:left;transition:.16s}
+.sn button:hover{background:rgba(255,255,255,.04);color:var(--tx)}
+.sn button[aria-selected=true]{background:rgba(255,255,255,.07);color:var(--tx)}
+.sn button[aria-selected=true] .ic{color:var(--sg)}
+.sn .ic{width:16px;text-align:center;font-family:var(--mo)}
+.sn .ct{margin-left:auto;font:11px var(--mo);color:var(--dm)}
+.setp{flex:1;min-width:0;overflow:auto;padding:18px 22px 28px}
+.setp-h{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+.setp-h h2{margin:0;font:600 20px/1.4 var(--sa)}
+.setp-h p{margin:3px 0 0;color:var(--mu);font-size:12.5px;max-width:70ch}
+.card{border:1px solid var(--ln);border-radius:12px;background:var(--pn);margin:0 0 14px}
+.card-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ln);flex-wrap:wrap}
+.card-h h3{margin:0;font:500 14px var(--sa)}
+.card-b{padding:12px 14px}
+.card-b>h4{margin:16px 0 8px;font:500 11px var(--mo);letter-spacing:.1em;color:var(--mu)}
+.card-b>h4:first-child{margin-top:0}
+.rpc{font:11px var(--mo);color:var(--mu);border:1px solid var(--ln);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.rpc.on{color:var(--sg);border-color:rgba(198,255,61,.35);background:var(--sd)}
+.row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--ln);flex-wrap:wrap}
+.row:last-child{border-bottom:0}
+.row .k{width:148px;flex:none;color:var(--mu);font:12px var(--mo)}
+.row .v{flex:1;min-width:120px;font:12.5px var(--mo);word-break:break-all}
+.hint{color:var(--dm);font:11.5px/1.6 var(--sa)}
+.note{border-left:2px solid var(--l2);padding:2px 10px;margin:8px 0;color:var(--mu);font-size:12.5px}
+.note.warn{border-color:var(--wn);color:#E8D9B5}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:4px;font:11.5px var(--mo);color:var(--mu)}
+.inp{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:6px 9px;font:12.5px var(--mo);color:var(--tx);width:100%;outline:none}
+.inp:focus{border-color:var(--l2)}
+textarea.inp{min-height:70px;resize:vertical;line-height:1.6}
+.tw{overflow:auto;border:1px solid var(--ln);border-radius:10px;margin:8px 0}
+.tbl{width:100%;border-collapse:collapse;font:12px var(--mo)}
+.tbl th{position:sticky;top:0;background:var(--pn2);color:var(--mu);font-weight:500;text-align:left;padding:7px 10px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--ln);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:rgba(255,255,255,.02)}
+.tbl .num{text-align:right}
+.bdg{display:inline-flex;align-items:center;gap:4px;font:11px var(--mo);border:1px solid var(--ln);border-radius:20px;padding:1px 8px;color:var(--mu);white-space:nowrap}
+.bdg.ok{color:var(--sg);border-color:rgba(198,255,61,.35);background:var(--sd)}
+.bdg.wn{color:var(--wn);border-color:rgba(255,200,87,.4);background:var(--wd)}
+.bdg.bd{color:var(--bd);border-color:rgba(255,92,92,.4);background:var(--dd)}
+.sw{width:34px;height:20px;border-radius:20px;border:1px solid var(--l2);background:none;position:relative;cursor:pointer;flex:none;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--mu);transition:.2s var(--eo)}
+.sw[aria-checked=true]{border-color:var(--sg);background:var(--sd)}
+.sw[aria-checked=true]::after{left:16px;background:var(--sg)}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{background:none;border:0;padding:5px 11px;font:12px var(--mo);color:var(--mu);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sd);color:var(--sg)}
+.met{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:8px;margin:8px 0}
+.met div{border:1px solid var(--ln);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.met b{display:block;font:500 16px var(--mo);color:var(--tx)}
+.met span{font:11px var(--mo);color:var(--mu)}
+.acts{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts .btn{margin-right:0}
+.pol{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:8px 0}
+.pol label{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;cursor:pointer;display:block;background:var(--bg)}
+.pol label:has(input:checked){border-color:var(--sg);background:var(--sd)}
+.pol input{margin-right:6px;accent-color:var(--sg)}
+.pol b{font:500 13px var(--mo)}.pol span{display:block;color:var(--mu);font-size:12px;margin-top:3px}
+ol.steps{margin:6px 0;padding-left:20px;font-size:12.5px;color:var(--mu)}
+ol.steps code{font:11.5px var(--mo);color:var(--tx)}
+.tag{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:20px;padding:2px 8px;font:11.5px var(--mo);margin:2px 4px 2px 0}
+.tag button{background:none;border:0;color:var(--mu);cursor:pointer;padding:0 0 0 2px;line-height:1}
+.tag button:hover{color:var(--bd)}
+.toast{position:fixed;right:18px;bottom:42px;background:var(--pn);border:1px solid var(--sg);border-radius:10px;padding:10px 14px;font:12px var(--mo);opacity:0;transform:translateY(10px);transition:.3s var(--eo);pointer-events:none;z-index:40;max-width:min(420px,80vw)}
+.toast.on{opacity:1;transform:none}
+/* ---------- 响应式 ---------- */
+@media (max-width:860px){
+ .sb{position:fixed;z-index:20;height:100%;margin-left:-260px}
+ .app.so .sb{margin-left:0}
+ .app.po .pl{position:fixed;right:0;top:0;bottom:0;width:100%;z-index:21}
+ .pi{width:100%}
+ .set{flex-direction:column}
+ .sn{width:auto;display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:8px}
+ .sn h6{display:none}
+ .sn button{width:auto;white-space:nowrap}
+ .row .k{width:100%}
+}
+@media (max-width:560px){
+ .st .hide-s{display:none}
+ .cp{padding:8px 12px 12px}.tl{padding:10px 12px}
+ .hero h1{font-size:24px}
+ .setp{padding:14px 12px 22px}
+ .btn{padding:6px 12px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#col">跳到主内容</a>
+
+<div class="app" id="app">
+ <aside class="sb" id="sb" aria-label="任务与设置">
+  <div class="sh"><span class="lg"><span class="dot" aria-hidden="true"></span>AGENT·CORE</span><span class="sp"></span><button class="ib" id="sc" aria-label="收起侧栏">◧</button></div>
+  <button class="nw" id="nw"><span class="pl" aria-hidden="true">＋</span>新任务</button>
+  <input class="se" id="se" type="search" placeholder="搜索任务（仅已加载）" aria-label="搜索任务">
+  <div class="sl" id="sl" role="list" aria-label="任务列表"></div>
+  <div class="me"><span class="av" aria-hidden="true">A</span><span class="ws" id="ws">G:\agent-demo</span><button class="ib" id="open-set" aria-label="打开设置" aria-pressed="false">⚙</button></div>
+ </aside>
+
+ <main class="mn em" id="mn">
+  <header class="tb">
+   <button class="ib" id="so" aria-label="展开侧栏">☰</button>
+   <span class="ti" id="ti">新任务</span>
+   <span class="sp"></span>
+   <span class="chip" id="chip-core">core: ready</span>
+   <button class="ib" id="open-set2" aria-label="设置" aria-pressed="false">⚙</button>
+   <button class="ib" id="pt" aria-label="切换变更与终端面板" aria-expanded="false">◨</button>
+  </header>
+
+  <div class="view" id="v-chat">
+   <div class="tl" id="tl" tabindex="-1"><div class="col" id="col" role="log" aria-live="polite" aria-label="对话" tabindex="-1"></div></div>
+   <div class="hero"><h1>今天要处理什么？</h1><p>每一步都可审计 · 写入前先问你</p></div>
+   <div class="cp">
+    <div class="bx">
+     <textarea id="in" rows="2" placeholder="描述任务，Enter 发送，Shift+Enter 换行" aria-label="任务描述"></textarea>
+     <div class="tools">
+      <button class="pill" id="att" aria-pressed="false">＋附件</button>
+      <button class="pill" id="pm" aria-label="切换权限策略">权限：ask</button>
+      <span class="sp"></span>
+      <button class="pill" id="md" aria-label="切换模型路由">route-chat · claude-sonnet</button>
+      <button class="sd2" id="go" aria-label="发送">↑</button>
+     </div>
+    </div>
+    <div class="sug" id="sug">
+     <button>把会话有效期改为可配置</button><button>修复登录超时</button><button>给 token.ts 补测试</button>
+    </div>
+   </div>
+  </div>
+
+  <div class="view" id="v-set" hidden>
+   <div class="set">
+    <nav class="sn" id="sn" role="tablist" aria-label="设置分区" aria-orientation="vertical"></nav>
+    <div class="setp" id="setp" role="tabpanel" tabindex="0"></div>
+   </div>
+  </div>
+ </main>
+
+ <aside class="pl" id="pl" aria-label="变更与终端">
+  <div class="pi">
+   <div class="ph">变更<span class="sp"></span><button class="ib" id="pc" aria-label="关闭面板">✕</button></div>
+   <div class="tabs" role="tablist" aria-label="面板视图">
+    <button class="tab on" role="tab" aria-selected="true" data-p="df">Diff</button>
+    <button class="tab" role="tab" aria-selected="false" data-p="tm">终端</button>
+   </div>
+   <div class="pn on" id="p-df" role="tabpanel"><div class="emp">暂无变更</div></div>
+   <div class="pn" id="p-tm" role="tabpanel"><div class="tm" id="tmx" style="color:var(--mu)">$ 终端空闲</div></div>
+  </div>
+ </aside>
+</div>
+
+<footer class="st" id="st">
+ <span class="sb-i"><span class="dot" aria-hidden="true"></span><b id="sb-core">内核就绪</b></span>
+ <span class="sb-i">状态 <b id="sb-state" aria-live="polite">就绪</b></span>
+ <span class="sb-i hide-s">路由 <b id="sb-route">route-chat</b></span>
+ <span class="sb-i">权限 <b id="sb-perm">ask</b></span>
+ <span class="sb-i hide-s">Tokens <b id="sb-tok">0</b></span>
+ <span class="sb-i">待审批 <b id="sb-pend">1</b></span>
+ <span class="sp"></span>
+ <span class="sb-i warn">演示数据 · 未连接真实内核</span>
+ <span class="sb-i hide-s">Ctrl+, 设置 · Ctrl+B 侧栏</span>
+</footer>
+
+<div class="toast" id="ts" role="status" aria-live="polite"></div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+const usd=n=>'$'+Number(n||0).toFixed(4);
+const now=()=>new Date().toISOString();
+const app=$('#app'),mn=$('#mn'),col=$('#col'),tl=$('#tl'),inp=$('#in');
+
+/* =====================================================================
+ * 演示数据：形状与 packages/protocol 0.3.0 的类型逐字段对应
+ * ===================================================================== */
+const MODEL_CONFIG={
+  revision:7,
+  providers:[
+    {kind:'mock',provider_id:'mock',display_name:'Mock Provider',enabled:true,latency_ms:120,simulate_failures:false,
+     models:[{model_id:'mock-reasoner',display_name:'Mock Reasoner',context_window_tokens:200000,max_output_tokens:8192,
+       capabilities:{streaming:true,tool_calling:true,vision:true,reasoning:true,prompt_caching:true},
+       tags:['reasoning','code','long_context'],pricing:null}]},
+    {kind:'anthropic',provider_id:'anthropic',display_name:'Anthropic',enabled:true,
+     base_url:'https://api.anthropic.com',api_key_ref:'keychain:anthropic',anthropic_version:'2023-06-01',headers:{},
+     models:[
+      {model_id:'claude-sonnet',display_name:'Claude Sonnet',context_window_tokens:200000,max_output_tokens:64000,
+       capabilities:{streaming:true,tool_calling:true,vision:true,reasoning:true,prompt_caching:true},
+       tags:['code','reasoning','vision','long_context'],pricing:{input_per_million_usd:3,output_per_million_usd:15,cached_input_per_million_usd:0.3}},
+      {model_id:'claude-haiku',display_name:'Claude Haiku',context_window_tokens:200000,max_output_tokens:32000,
+       capabilities:{streaming:true,tool_calling:true,vision:true,reasoning:false,prompt_caching:true},
+       tags:['fast','cheap'],pricing:{input_per_million_usd:1,output_per_million_usd:5,cached_input_per_million_usd:0.1}}]},
+    {kind:'openai_compatible',provider_id:'codex',display_name:'OpenAI 兼容网关',enabled:false,
+     base_url:'https://api.example.com/v1',api_key_ref:'keychain:codex',organization:null,headers:{'X-Title':'agent-core'},
+     models:[{model_id:'gpt-5-codex',display_name:'GPT-5 Codex',context_window_tokens:400000,max_output_tokens:32000,
+       capabilities:{streaming:true,tool_calling:true,vision:false,reasoning:true,prompt_caching:false},
+       tags:['code','reasoning','long_context'],pricing:{input_per_million_usd:1.25,output_per_million_usd:10,cached_input_per_million_usd:null}}]}
+  ],
+  routes:[
+    {route_id:'route-plan',role:'plan',display_name:'规划 · 推理模型',provider_id:'anthropic',model_id:'claude-sonnet',parameters:{temperature:0.2,top_p:null,max_output_tokens:4096,stop:null,seed:null},fallback:[],enabled:true},
+    {route_id:'route-code',role:'code',display_name:'编码 · 主力模型',provider_id:'anthropic',model_id:'claude-sonnet',parameters:{temperature:0.2,top_p:null,max_output_tokens:8192,stop:null,seed:null},
+     fallback:[{provider_id:'codex',model_id:'gpt-5-codex',parameters:null,on:['rate_limit','timeout','server_error']}],enabled:true},
+    {route_id:'route-review',role:'review',display_name:'审查 · 交叉验证模型',provider_id:'anthropic',model_id:'claude-sonnet',parameters:{temperature:0,top_p:null,max_output_tokens:4096,stop:null,seed:null},fallback:[],enabled:true},
+    {route_id:'route-chat',role:'chat',display_name:'对话 · 默认模型',provider_id:'anthropic',model_id:'claude-sonnet',parameters:{temperature:0.4,top_p:null,max_output_tokens:4096,stop:null,seed:null},fallback:[],enabled:true},
+    {route_id:'route-summarize',role:'summarize',display_name:'摘要 · 轻量模型',provider_id:'anthropic',model_id:'claude-haiku',parameters:{temperature:0.2,top_p:null,max_output_tokens:2048,stop:null,seed:null},fallback:[],enabled:true},
+    {route_id:'route-title',role:'title',display_name:'标题 · 轻量模型',provider_id:'anthropic',model_id:'claude-haiku',parameters:{temperature:0.2,top_p:null,max_output_tokens:256,stop:null,seed:null},fallback:[],enabled:true}
+  ],
+  default_route_id:'route-chat',
+  role_route_ids:{plan:'route-plan',code:'route-code',review:'route-review',sub_agent:'route-code',chat:'route-chat',summarize:'route-summarize',title:'route-title'},
+  node_type_overrides:{},
+  arena:{enabled:false,mode:'parallel',contestants:[],judge_route_id:null}
+};
+const API_KEYS={keys:[
+  {provider_id:'anthropic',api_key_ref:'keychain:anthropic',configured:true,masked_key:'sk-ant-••••••••9f2a',updated_at:'2026-12-10T09:12:00.000Z'},
+  {provider_id:'codex',api_key_ref:'keychain:codex',configured:false,masked_key:null,updated_at:null},
+  {provider_id:'mock',api_key_ref:'memory:mock',configured:false,masked_key:null,updated_at:null}
+],configured_provider_ids:['anthropic']};
+let TEST_RESULT=null;
+
+const PERM={
+  default_policy:'ask',
+  rules:[
+    {rule_id:'deny-secrets',description:'禁止读取密钥文件',action_type:'file_read',pattern:'*/.env*',decision:'deny',risk_max:null,enabled:true},
+    {rule_id:'deny-rm-rf',description:'禁止递归删除',action_type:'shell_exec',pattern:'rm -rf*',decision:'deny',risk_max:null,enabled:true},
+    {rule_id:'ask-write',description:'写入工作区需审批',action_type:'file_write',pattern:null,decision:'ask',risk_max:null,enabled:true},
+    {rule_id:'ask-mcp',description:'MCP 工具调用需审批',action_type:'mcp_tool',pattern:null,decision:'ask',risk_max:null,enabled:true},
+    {rule_id:'allow-read',description:'只读操作直接放行',action_type:'file_read',pattern:null,decision:'allow',risk_max:'safe',enabled:true},
+    {rule_id:'ask-net',description:'外网请求需审批',action_type:'network_request',pattern:'*',decision:'ask',risk_max:'moderate',enabled:true}
+  ],
+  allowlist:{commands:['git status','pnpm typecheck'],paths:['G:/agent-demo/docs'],hosts:['registry.npmjs.org']},
+  workspace_root:'G:\\agent-demo',
+  auto_approve_rules:[{rule_id:'auto-tests',description:'测试命令自动通过',action_type:'shell_exec',pattern:'pnpm test*',risk_max:'safe',enabled:true}],
+  exemptions:[{exemption_id:'ex-agent-docs',description:'Agent 可直接写 docs/',actor:'agent',action_type:'file_write',path_patterns:['docs/'],enabled:false}]
+};
+
+/* 审批单：对话里的审批卡与设置页 permission.pending.list 共用同一份状态 */
+const GATES={
+  apr_7f3a:{status:'pending',risk:'moderate',action_type:'file_write',target:'src/auth/session.ts',policy:'ask',
+    title:'允许写入 src/auth/session.ts？',detail:'write_file · +2 −1 · 命中规则 ask-write（ask）',
+    reason:'命中权限规则 ask-write（ask）',decision_source:'rule:ask-write',decided_by:null,decided_at:null,note:null,
+    requested_at:'2026-12-12T09:42:10.000Z'}
+};
+const HISTORY=[
+  {approval_id:'apr_6c21',task_id:'tsk_auth',step_id:'stp_1',node_id:'nod_1',
+   action:{action_type:'file_read',target:'src/auth/session.ts',arguments:null,cwd:'G:/agent-demo',risk:'safe',description:'读取 session.ts'},
+   policy:'ask',verdict:'allow',decided_by:'policy',decided_at:'2026-12-12T09:40:06.000Z',modified_action:null,note:'命中 allow-read 规则'},
+  {approval_id:'apr_6c22',task_id:'tsk_tests',step_id:'stp_3',node_id:'nod_3',
+   action:{action_type:'shell_exec',target:'pnpm test -- auth',arguments:null,cwd:'G:/agent-demo',risk:'safe',description:'运行测试'},
+   policy:'ask',verdict:'allow',decided_by:'policy',decided_at:'2026-12-12T09:41:52.000Z',modified_action:null,note:'命中自动审批规则 auto-tests'},
+  {approval_id:'apr_5a10',task_id:'tsk_mcp',step_id:'stp_2',node_id:'nod_2',
+   action:{action_type:'mcp_tool',target:'calendar.create_event',arguments:{title:'周会'},cwd:null,risk:'moderate',description:'调用 MCP 工具创建日程'},
+   policy:'ask',verdict:'deny',decided_by:'user',decided_at:'2026-12-12T09:20:31.000Z',modified_action:null,note:'用户拒绝：MCP Server 未就绪'}
+];
+
+/* model.invocations.list 的记录；用量面板按 model-usage.ts 的口径聚合 */
+const INVOCATIONS=[
+  {invocation_id:'inv_01',task_id:'tsk_auth',step_id:'stp_1',node_id:'nod_1',route_id:'route-code',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-12T09:40:00.000Z',completed_at:'2026-12-12T09:40:06.000Z',usage:{input_tokens:18420,output_tokens:2140,cached_input_tokens:12000,total_tokens:20560,cost_usd:0.0864},error:null},
+  {invocation_id:'inv_02',task_id:'tsk_auth',step_id:'stp_2',node_id:'nod_2',route_id:'route-plan',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-12T09:40:08.000Z',completed_at:'2026-12-12T09:40:15.000Z',usage:{input_tokens:9620,output_tokens:1180,cached_input_tokens:8000,total_tokens:10800,cost_usd:0.0246},error:null},
+  {invocation_id:'inv_03',task_id:'tsk_auth',step_id:'stp_3',node_id:'nod_3',route_id:'route-review',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-12T09:41:02.000Z',completed_at:'2026-12-12T09:41:11.000Z',usage:{input_tokens:14300,output_tokens:860,cached_input_tokens:9000,total_tokens:15160,cost_usd:0.0504},error:null},
+  {invocation_id:'inv_04',task_id:'tsk_auth',step_id:'stp_4',node_id:'nod_4',route_id:'route-code',provider_id:'anthropic',model_id:'claude-sonnet',status:'failed',started_at:'2026-12-12T09:41:40.000Z',completed_at:'2026-12-12T09:41:43.000Z',usage:{input_tokens:2100,output_tokens:0,cached_input_tokens:0,total_tokens:2100,cost_usd:0.0063},error:{code:'rate_limit',message:'429 Too Many Requests',retryable:true,source:'model'}},
+  {invocation_id:'inv_05',task_id:'tsk_tests',step_id:'stp_1',node_id:'nod_1',route_id:'route-code',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-12T08:12:00.000Z',completed_at:'2026-12-12T08:12:09.000Z',usage:{input_tokens:22400,output_tokens:3120,cached_input_tokens:16000,total_tokens:25520,cost_usd:0.1158},error:null},
+  {invocation_id:'inv_06',task_id:'tsk_tests',step_id:'stp_2',node_id:'nod_2',route_id:'route-summarize',provider_id:'anthropic',model_id:'claude-haiku',status:'completed',started_at:'2026-12-12T08:12:12.000Z',completed_at:'2026-12-12T08:12:15.000Z',usage:{input_tokens:6200,output_tokens:420,cached_input_tokens:4000,total_tokens:6620,cost_usd:0.0043},error:null},
+  {invocation_id:'inv_07',task_id:'tsk_tests',step_id:'stp_3',node_id:'nod_3',route_id:'route-title',provider_id:'anthropic',model_id:'claude-haiku',status:'completed',started_at:'2026-12-12T08:12:16.000Z',completed_at:'2026-12-12T08:12:17.000Z',usage:{input_tokens:900,output_tokens:60,cached_input_tokens:0,total_tokens:960,cost_usd:0.0012},error:null},
+  {invocation_id:'inv_08',task_id:'tsk_mcp',step_id:'stp_1',node_id:'nod_1',route_id:'route-chat',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-11T17:02:00.000Z',completed_at:'2026-12-11T17:02:07.000Z',usage:{input_tokens:9800,output_tokens:1450,cached_input_tokens:6000,total_tokens:11250,cost_usd:0.0332},error:null},
+  {invocation_id:'inv_09',task_id:'tsk_mcp',step_id:'stp_2',node_id:'nod_2',route_id:'route-code',provider_id:'anthropic',model_id:'claude-sonnet',status:'failed',started_at:'2026-12-11T17:02:20.000Z',completed_at:'2026-12-11T17:02:24.000Z',usage:{input_tokens:3400,output_tokens:0,cached_input_tokens:0,total_tokens:3400,cost_usd:0.0102},error:{code:'tool_error',message:'MCP Server 未连接：mcp.registry 缺失',retryable:false,source:'tool'}},
+  {invocation_id:'inv_10',task_id:'tsk_dep',step_id:'stp_1',node_id:'nod_1',route_id:'route-plan',provider_id:'anthropic',model_id:'claude-sonnet',status:'completed',started_at:'2026-12-10T14:20:00.000Z',completed_at:'2026-12-10T14:20:05.000Z',usage:{input_tokens:7600,output_tokens:900,cached_input_tokens:5000,total_tokens:8500,cost_usd:0.0213},error:null},
+  {invocation_id:'inv_11',task_id:'tsk_dep',step_id:'stp_2',node_id:'nod_2',route_id:'route-code',provider_id:'mock',model_id:'mock-reasoner',status:'completed',started_at:'2026-12-10T14:20:07.000Z',completed_at:'2026-12-10T14:20:08.000Z',usage:{input_tokens:1200,output_tokens:300,cached_input_tokens:0,total_tokens:1500,cost_usd:null},error:null},
+  {invocation_id:'inv_12',task_id:'tsk_dep',step_id:'stp_3',node_id:'nod_3',route_id:'route-chat',provider_id:'mock',model_id:'mock-reasoner',status:'completed',started_at:'2026-12-10T14:21:00.000Z',completed_at:'2026-12-10T14:21:01.000Z',usage:{input_tokens:800,output_tokens:120,cached_input_tokens:0,total_tokens:920,cost_usd:null},error:null}
+];
+const TASK_TITLES={tsk_auth:'重构鉴权模块',tsk_tests:'补充单元测试',tsk_mcp:'接入 MCP：日历与邮件',tsk_dep:'升级依赖'};
+
+const PLUGINS=[
+ {plugin_id:'fs-tools',module_id:'@agent-demo/fs-tools',display_name:'fs-tools',version:'1.4.2',state:'active',enabled:true,origin:'dsh_package',isolation:'in_process',
+  config:{maxFileBytes:1048576,followSymlinks:false,ignore:['node_modules','.git']},
+  dependencies:[{service:'fs',satisfied:true},{service:'logger',satisfied:true}],provides:['fs.read','fs.write','fs.search'],
+  capabilities:[{capability_id:'fs.read',plugin_id:'fs-tools',name:'读取文件',summary:'读取工作区内的文本文件',triggers:['读取','打开文件','看看'],parameters:[{name:'path',type:'string',required:true,description:'相对工作区根目录的路径',enum_values:null,default:null}],tags:['file','read']}],
+  manifest:{package_name:'@agent-demo/fs-tools',version:'1.4.2',description:'文件系统工具集',entry:'./dist/index.js',bundle_patch:null,profile_bundles:[],client_platform:null,client_inject:[],engines_dsh:'>=0.3.0',compatible:true},
+  diagnostics:[],metrics:{load_ms:38,last_reload_ms:null,reload_count:0,invocations:214,failures:2,effect_count:214,avg_invocation_ms:6.4},loaded_at:'2026-12-12T09:00:02.000Z'},
+ {plugin_id:'shell-runner',module_id:'./plugins/shell-runner',display_name:'shell-runner',version:'0.9.0',state:'active',enabled:true,origin:'local_module',isolation:'guarded',
+  config:{timeoutMs:120000,allowEnvPassthrough:false},
+  dependencies:[{service:'logger',satisfied:true}],provides:['shell.exec'],
+  capabilities:[{capability_id:'shell.exec',plugin_id:'shell-runner',name:'执行命令',summary:'在受控隔离下执行 shell 命令',triggers:['运行','执行','跑一下'],parameters:[{name:'command',type:'string',required:true,description:'完整命令行',enum_values:null,default:null},{name:'timeoutMs',type:'number',required:false,description:'超时毫秒',enum_values:null,default:120000}],tags:['shell']}],
+  manifest:null,diagnostics:[],metrics:{load_ms:21,last_reload_ms:null,reload_count:0,invocations:96,failures:1,effect_count:96,avg_invocation_ms:412.7},loaded_at:'2026-12-12T09:00:02.000Z'},
+ {plugin_id:'dsh-mcp-bridge',module_id:'@dsh/mcp-bridge',display_name:'dsh-mcp-bridge',version:'0.4.1',state:'waiting_dependencies',enabled:true,origin:'dsh_package',isolation:'guarded',
+  config:{servers:[]},
+  dependencies:[{service:'mcp.registry',satisfied:false}],provides:['mcp.list','mcp.call'],
+  capabilities:[{capability_id:'mcp.call',plugin_id:'dsh-mcp-bridge',name:'调用 MCP 工具',summary:'把已注册的 MCP Server 工具暴露为 Agent 能力',triggers:['用 mcp','调用工具'],parameters:[{name:'server',type:'string',required:true,description:'MCP Server 标识',enum_values:null,default:null},{name:'tool',type:'string',required:true,description:'工具名',enum_values:null,default:null}],tags:['mcp','tool']}],
+  manifest:{package_name:'@dsh/mcp-bridge',version:'0.4.1',description:'把任意 MCP Server 暴露为 Agent 能力',entry:'./dist/index.js',bundle_patch:'cordis.patch.yml',profile_bundles:['default'],client_platform:null,client_inject:[],engines_dsh:'>=0.4.0',compatible:false},
+  diagnostics:[{code:'PLUGIN_DEPENDENCY_MISSING',severity:'error',message:'依赖服务 mcp.registry 未注册',detail:{service:'mcp.registry'}},{code:'PLUGIN_ENGINE_INCOMPATIBLE',severity:'warning',message:'engines.dsh >=0.4.0，当前对齐 0.3.0',detail:{required:'>=0.4.0',current:'0.3.0'}}],
+  metrics:{load_ms:52,last_reload_ms:61,reload_count:1,invocations:0,failures:0,effect_count:0,avg_invocation_ms:null},loaded_at:'2026-12-12T09:00:03.000Z'},
+ {plugin_id:'git-inspect',module_id:'@agent-demo/git-inspect',display_name:'git-inspect',version:'2.1.0',state:'disabled',enabled:false,origin:'dsh_patch_row',isolation:'in_process',
+  config:{},dependencies:[{service:'fs',satisfied:true}],provides:['git.status','git.diff'],capabilities:[],
+  manifest:{package_name:'@agent-demo/git-inspect',version:'2.1.0',description:'Git 状态与差异检视',entry:'./dist/index.js',bundle_patch:'cordis.patch.yml',profile_bundles:[],client_platform:null,client_inject:[],engines_dsh:'>=0.3.0',compatible:true},
+  diagnostics:[{code:'PLUGIN_DISABLED',severity:'info',message:'当前工作区不是 git 仓库，插件已被手动停用',detail:null}],
+  metrics:{load_ms:44,last_reload_ms:null,reload_count:0,invocations:0,failures:0,effect_count:0,avg_invocation_ms:null},loaded_at:'2026-12-12T09:00:04.000Z'},
+ {plugin_id:'vision-ocr',module_id:'inline:vision-ocr',display_name:'vision-ocr',version:null,state:'failed',enabled:true,origin:'inline_generated',isolation:'guarded',
+  config:{},dependencies:[],provides:[],capabilities:[],
+  manifest:null,diagnostics:[{code:'PLUGIN_LOAD_FAILED',severity:'error',message:'入口模块语法错误：Unexpected token',detail:{line:42,column:17}}],
+  metrics:{load_ms:null,last_reload_ms:null,reload_count:0,invocations:0,failures:0,effect_count:0,avg_invocation_ms:null},loaded_at:null}
+];
+const CONFIG_FIELDS={
+  'fs-tools':[{key:'maxFileBytes',type:'number',required:false,default:1048576,description:'单次读取的最大字节数',enum_values:null},
+              {key:'followSymlinks',type:'boolean',required:false,default:false,description:'是否跟随符号链接',enum_values:null},
+              {key:'ignore',type:'array',required:false,default:['node_modules','.git'],description:'忽略规则',enum_values:null}],
+  'shell-runner':[{key:'timeoutMs',type:'number',required:false,default:120000,description:'命令超时毫秒',enum_values:null},
+                   {key:'allowEnvPassthrough',type:'boolean',required:false,default:false,description:'是否透传环境变量',enum_values:null}]
+};
+const PLUGIN_METRICS={scheduler:{queued:0,running:1,completed:212,failed:2,avg_wait_ms:1.2,avg_run_ms:8.4,p95_run_ms:14.6},plugins:{total:5,active:2,waiting:1,failed:1,disabled:1},concurrency_limit:8,generated_modules:1};
+
+const RUNTIME={
+  status:{state:'ready',engine:'mock',protocol_version:'0.3.0',core_version:'0.1.0',uptime_ms:11592000,active_task_ids:['tsk_auth'],queued_tasks:0,last_error:null},
+  handshake:{protocol_version:'0.3.0',core_version:'0.1.0',engine:'mock',started_at:'2026-12-12T06:00:00.000Z',workspace_root:'G:\\agent-demo',
+    capabilities:{snapshots:true,forks:true,parallel_branches:true,breakpoints:true,permission_gate:true,artifacts:true,review_comments:true,model_router:true,arena:false,streaming:true,plugins:true,threads:true,provider_scheduler:true}},
+  auth:{authenticated:true,session_id:'sess_9f2c41ab',expires_at:null},
+  workspace:{root:'G:\\agent-demo',name:'agent-demo',exists:true,is_git_repo:false,git_branch:null,captured_at:'2026-12-12T09:00:01.000Z'},
+  providers:{generated_at:'2026-12-12T09:44:00.000Z',
+    providers:[{provider_id:'codex_cli',display_name:'Codex CLI',capabilities:['code','review','sub_agent'],priority:100,weight:1,max_concurrency:2,inflight:1,health:'healthy',reasoner_available:true,reasoner_version:'0.177.0',last_probe_at:'2026-12-12T09:43:58.000Z',last_error:null,consecutive_failures:0,attempts:12,successes:11,failures:1,failovers:1,cancelled:0,timeouts:0,last_latency_ms:820,avg_latency_ms:910,p95_latency_ms:1200}],
+    metrics:{queued:0,running:1,completed:11,failed:1,retried:1,failed_over:1,cancelled:0,timed_out:0,avg_wait_ms:3,p95_wait_ms:8,avg_run_ms:910,p95_run_ms:1200},
+    health_check:{enabled:true,interval_ms:30000,last_run_at:'2026-12-12T09:43:58.000Z'}},
+  logs:[
+    {log_id:'log_5',level:'warn',scope:'permission',message:'审批 apr_5a10 被拒绝：MCP Server 未就绪',timestamp:'2026-12-12T09:20:31.000Z',data:{approval_id:'apr_5a10'}},
+    {log_id:'log_4',level:'info',scope:'plugin',message:'dsh-mcp-bridge 等待依赖 mcp.registry',timestamp:'2026-12-12T09:00:03.000Z',data:{plugin_id:'dsh-mcp-bridge'}},
+    {log_id:'log_3',level:'error',scope:'plugin',message:'vision-ocr 加载失败：入口模块语法错误',timestamp:'2026-12-12T09:00:04.000Z',data:{plugin_id:'vision-ocr',line:42}},
+    {log_id:'log_2',level:'info',scope:'model',message:'API Key 已写入 Core 内存',timestamp:'2026-12-12T09:00:05.000Z',data:{provider_id:'anthropic',api_key_ref:'keychain:anthropic'}},
+    {log_id:'log_1',level:'info',scope:'runtime',message:'Core 就绪，协议 0.3.0',timestamp:'2026-12-12T06:00:00.000Z',data:null}
+  ],
+  breakpoints:[{breakpoint_id:'bp_1',task_id:'tsk_auth',enabled:true,target:{type:'node_type',node_id:null,node_type:'tool',step_id:null},note:'工具节点执行前暂停',created_at:'2026-12-12T09:39:50.000Z'}]
+};
+/* MCP 工具调用审计：来自 tool call（kind=mcp → 权限动作 mcp_tool） */
+const MCP_CALLS=[
+  {call_id:'tc_91',task_id:'tsk_mcp',server:'calendar',tool:'create_event',action_type:'mcp_tool',risk:'moderate',verdict:'deny',decided_by:'user',at:'2026-12-12T09:20:31.000Z',error:'MCP Server 未连接：mcp.registry 缺失'},
+  {call_id:'tc_88',task_id:'tsk_mcp',server:'mail',tool:'search',action_type:'mcp_tool',risk:'safe',verdict:'ask',decided_by:null,at:'2026-12-12T09:19:02.000Z',error:null}
+];
+
+const SET={tab:'model',route:'route-chat',dirtyModel:false,dirtyPerm:false,usageGroup:'model',usageFrom:'',usageTo:'',usageLimit:500,
+  pluginState:null,includeDisabled:true,selPlugin:'fs-tools',logLevel:null,testProvider:'anthropic',testModel:'claude-sonnet',testTimeout:8000};
+
+/* =====================================================================
+ * 权限门禁：与 packages/core/src/engine/permission-policy.ts 同口径
+ * ===================================================================== */
+const RISK_W={safe:0,moderate:1,dangerous:2};
+const READONLY_OK=['file_read','model_call'];
+function matchPattern(p,v){if(!p)return true;if(!p.includes('*'))return v===p||v.startsWith(p);
+  return new RegExp('^'+p.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*')+'$').test(v)}
+function matchRule(r,a){if(r.action_type!=='*'&&r.action_type!==a.action_type)return false;
+  if(r.risk_max!==null&&RISK_W[a.risk]>RISK_W[r.risk_max])return false;return matchPattern(r.pattern,a.target)}
+function matchEx(x,a){if(!x.enabled)return false;if(x.action_type!=='*'&&x.action_type!==a.action_type)return false;
+  return x.path_patterns.some(p=>a.target.replace(/\\/g,'/').toLowerCase().startsWith(p.replace(/\\/g,'/').toLowerCase()))}
+function inAllowlist(a,al){
+  if(a.action_type==='shell_exec')return al.commands.includes(a.target);
+  if(a.action_type==='network_request')return al.hosts.includes(a.target);
+  if(['file_read','file_write','file_delete'].includes(a.action_type)){
+    const t=a.target.replace(/\\/g,'/').toLowerCase();
+    return al.paths.some(r=>{const n=r.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase();return t===n||t.startsWith(n+'/')})}
+  return false}
+function baseDecision(policy,a,al){
+  if(policy==='auto_safe')return a.risk==='safe'||inAllowlist(a,al)?{decision:'allow',reason:'auto_safe 策略：安全操作或命中 allowlist'}:{decision:'ask',reason:'auto_safe 策略下该操作存在风险，需要审批'};
+  if(policy==='readonly')return READONLY_OK.includes(a.action_type)?{decision:'allow',reason:'readonly 策略允许只读操作'}:{decision:'deny',reason:'readonly 策略禁止该操作'};
+  return {decision:'ask',reason:'任务策略 ask：工作区修改需要用户审批'}}
+function decide(a){
+  const c=PERM;
+  if(c.default_policy==='readonly'&&!READONLY_OK.includes(a.action_type))
+    return {decision:'deny',reason:`任务策略 readonly 禁止 ${a.action_type}`,rule:null,auto:null};
+  const deny=c.rules.find(r=>r.enabled&&r.decision==='deny'&&matchRule(r,a));
+  if(deny)return {decision:'deny',reason:deny.description??`命中拒绝规则 ${deny.rule_id}`,rule:deny.rule_id,auto:null};
+  const ex=c.exemptions.find(x=>matchEx(x,a));
+  if(ex)return {decision:'allow',reason:ex.description??`角色 ${ex.actor} 在路径豁免 ${ex.exemption_id} 下跳过审批`,rule:null,auto:'exemption'};
+  const au=c.auto_approve_rules.find(r=>r.enabled&&(r.action_type==='*'||r.action_type===a.action_type)&&(r.risk_max===null||RISK_W[a.risk]<=RISK_W[r.risk_max])&&matchPattern(r.pattern,a.target));
+  if(au)return {decision:'allow',reason:au.description??`自动审批规则 ${au.rule_id} 命中，无需人工确认`,rule:null,auto:'auto_approve'};
+  for(const r of c.rules){if(!r.enabled||r.decision==='deny'||!matchRule(r,a))continue;
+    return {decision:r.decision,reason:r.description??`命中权限规则 ${r.rule_id}（${r.decision}）`,rule:r.rule_id,auto:null}}
+  const b=baseDecision(c.default_policy,a,c.allowlist);
+  return {decision:b.decision,reason:b.reason,rule:null,auto:null}
+}
+
+/* =====================================================================
+ * 通用 UI
+ * ===================================================================== */
+const toast=t=>{const e=$('#ts');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+let tokens=0;
+function syncStatus(){
+  const pend=Object.values(GATES).filter(g=>g.status==='pending').length;
+  $('#sb-perm').textContent=PERM.default_policy;
+  const pe=$('#sb-pend');pe.textContent=pend;pe.className=pend?'warn':'';
+  $('#sb-tok').textContent=fmt(tokens);
+  $('#pm').textContent='权限：'+PERM.default_policy;
+  const r=MODEL_CONFIG.routes.find(x=>x.route_id===SET.route)||MODEL_CONFIG.routes[3];
+  $('#md').textContent=r.route_id+' · '+r.model_id;
+  $('#sb-route').textContent=r.route_id;
+}
+function setState(t){$('#sb-state').textContent=t}
+
+/* 视图切换：对话 / 设置 */
+function openView(v){
+  const isSet=v==='set';
+  $('#v-set').hidden=!isSet;$('#v-chat').hidden=isSet;
+  if(isSet){mn.classList.remove('em');renderSet();$('#ti').textContent='设置';$('#setp').focus()}
+  else{$('#ti').textContent=cur>=0?T[cur].t:'新任务';mn.classList.toggle('em',cur<0||!T[cur].h)}
+  $$('#open-set,#open-set2').forEach(b=>b.setAttribute('aria-pressed',isSet));
+}
+
+/* 侧栏 / 面板 */
+$('#sc').onclick=()=>{app.classList.add('sc');app.classList.remove('so')};
+$('#so').onclick=()=>{app.classList.toggle('sc');app.classList.toggle('so')};
+const panel=o=>{app.classList.toggle('po',o);$('#pt').setAttribute('aria-expanded',o)};
+$('#pt').onclick=()=>panel(!app.classList.contains('po'));
+$('#pc').onclick=()=>panel(false);
+const tab=n=>{$$('.tab').forEach(t=>{const on=t.dataset.p===n;t.classList.toggle('on',on);t.setAttribute('aria-selected',on)});$$('.pn').forEach(p=>p.classList.toggle('on',p.id==='p-'+n))};
+$$('.tab').forEach(t=>t.onclick=()=>tab(t.dataset.p));
+
+/* =====================================================================
+ * 任务列表与对话
+ * ===================================================================== */
+const T=[
+ {t:'重构鉴权模块',s:'run',g:'今天',h:''},
+ {t:'修复登录超时',s:'wait',g:'今天',h:''},
+ {t:'接入 MCP：日历与邮件',s:'fail',g:'今天',h:''},
+ {t:'补充单元测试',s:'',g:'更早',h:''},
+ {t:'升级依赖',s:'fail',g:'更早',h:''}
+];
+let cur=-1,run=0;
+function list(q=''){
+  const sl=$('#sl');let g='',h='';
+  T.forEach((x,i)=>{if(q&&!x.t.includes(q))return;if(x.g!==g){g=x.g;h+=`<h6>${g}</h6>`}
+    h+=`<button class="th ${i===cur?'on':''}" role="listitem" data-i="${i}"><i class="st0 ${x.s}" aria-hidden="true"></i><span class="t">${esc(x.t)}</span></button>`});
+  sl.innerHTML=h||'<h6>无匹配</h6>';
+}
+$('#se').oninput=e=>list(e.target.value.trim());
+$('#sl').onclick=e=>{const b=e.target.closest('.th');if(b)open(+b.dataset.i)};
+function open(i){
+  if(cur>=0)T[cur].h=col.innerHTML;
+  cur=i;col.innerHTML=T[i].h;openView('chat');list($('#se').value.trim());
+  tl.scrollTo({top:1e5});app.classList.remove('so');
+}
+$('#nw').onclick=()=>{if(cur>=0)T[cur].h=col.innerHTML;cur=-1;col.innerHTML='';openView('chat');list();inp.focus()};
+$$('#sug button').forEach(b=>b.onclick=()=>{inp.value=b.textContent;inp.focus()});
+
+const add=(h,c='')=>{const d=document.createElement('div');d.className='m '+c;d.innerHTML=h;col.appendChild(d);tl.scrollTo({top:1e5});return d};
+async function stream(el,t,id){
+  const c=document.createElement('span');c.className='cur';el.appendChild(c);
+  for(const ch of t){if(run!==id)break;el.insertBefore(document.createTextNode(ch),c);tokens+=ch.length;if(!RM)await sleep(12)}
+  c.remove();syncStatus()}
+const tool=(n,b,r)=>add(`<div class="tc"><button class="h" aria-expanded="false"><span class="spin"></span><span>${esc(n)}</span><em>运行中</em></button><div class="bd">${esc(b)}${r?`<br>决策：${esc(r.decision)} · ${esc(r.reason)}`:''}</div></div>`).firstChild;
+const done=(c,r)=>{c.querySelector('.spin').outerHTML=r&&r.decision==='deny'?'<i class="x">✕</i>':'<i>✓</i>';c.querySelector('em').textContent=r?r.decision:'完成'};
+const term=(t,c='')=>{const x=$('#tmx');if(!x.dataset.i){x.innerHTML='';x.dataset.i=1;x.style.color=''}x.insertAdjacentHTML('beforeend',`<div class="${c}">${esc(t)}</div>`)};
+const busy=b=>{const g=$('#go');g.textContent=b?'■':'↑';g.classList.toggle('stop',b);g.setAttribute('aria-label',b?'停止':'发送');inp.disabled=b;setState(b?'运行中':'就绪')};
+
+/* 审批卡 */
+function gateInner(id){
+  const g=GATES[id];
+  if(g.status!=='pending'){
+    const ok=g.status==='approved';
+    return `<span class="rk">PERMISSION · ${g.risk.toUpperCase()} · ${esc(g.decision_source)}</span><h3>${ok?'已批准':'已拒绝'}：${esc(g.action_type)} ${esc(g.target)}</h3><p>decided_by ${esc(g.decided_by)} · ${esc(g.decided_at)} · ${esc(g.note||'')}</p>`;
+  }
+  return `<span class="rk">PERMISSION · ${g.risk.toUpperCase()}</span><h3 class="gl" data-t="${esc(g.title)}">${esc(g.title)}</h3><p>${esc(g.detail)}</p>
+   <button class="btn p" data-act="gate-ok" data-id="${id}">批准</button><button class="btn d" data-act="gate-no" data-id="${id}">拒绝</button><button class="btn" data-act="gate-diff" data-id="${id}">查看 Diff</button>`;
+}
+const gateCard=(id,cls='')=>`<div class="gt ${cls}" data-gate="${id}">${gateInner(id)}</div>`;
+function refreshGates(id){$$(`[data-gate="${id}"]`).forEach(el=>{el.innerHTML=gateInner(id);
+  const g=GATES[id];el.classList.toggle('deny',g.status==='rejected');el.classList.toggle('ok',g.status==='approved')});syncStatus()}
+let gateWait=null;
+const waitGate=gid=>new Promise(res=>{gateWait={gid,res}});
+function resolveGate(gid,ok,by='user',note=''){
+  const g=GATES[gid];if(!g||g.status!=='pending')return;
+  g.status=ok?'approved':'rejected';g.decided_by=by;g.decided_at=now();g.note=note||(ok?'用户批准':'用户拒绝');
+  if(!RM&&by==='user'){const el=$(`[data-gate="${gid}"] .gl`);if(el)el.classList.add('go')}
+  refreshGates(gid);
+  if(gateWait&&gateWait.gid===gid){gateWait.res(ok);gateWait=null}
+}
+
+/* Diff 面板 + 行评论 */
+const D=[['h','','@@ src/auth/session.ts'],['d',12,'- const ttl = 86400;'],['a',12,'+ const ttl = env.SESSION_TTL ?? 3600;'],
+ ['a',13,'+ assertTokenScope(token, "session:write");'],['h','','  return issue(token, ttl);']];
+const cms=[];
+function diff(){
+  $('#p-df').innerHTML=`<div id="dl">${D.map((d,i)=>`<button class="l ${d[0]}" data-i="${i}" ${d[0]==='h'?'disabled':''}><span class="n">${d[1]}</span>${esc(d[2])}</button>`).join('')}</div><div id="cl"></div><div class="pf"><button class="btn p" id="sb2" disabled>提交评论修订</button></div>`;
+  $('#sb2').onclick=()=>{$('#sb2').disabled=true;toast('已提交 '+cms.length+' 条评论，修订步骤排队')};
+}
+$('#p-df').onclick=e=>{
+  const l=e.target.closest('.l');if(!l||l.disabled||l.nextElementSibling?.classList.contains('cbx'))return;
+  const d=D[+l.dataset.i],id=(d[0]==='d'?'old:':'new:')+d[1];
+  const b=document.createElement('div');b.className='cbx';
+  b.innerHTML=`<textarea placeholder="评论 ${id}" aria-label="评论 ${id}"></textarea><div style="margin-top:6px"><button class="btn p sm">添加</button><button class="btn sm">取消</button></div>`;
+  l.after(b);b.querySelector('textarea').focus();
+  b.querySelector('.p').onclick=()=>{const v=b.querySelector('textarea').value.trim();if(!v)return;
+    cms.push([id,v]);b.remove();l.classList.add('c');
+    $('#cl').innerHTML=cms.map(c=>`<div class="cm"><small>${esc(c[0])} · open</small><br>${esc(c[1])}</div>`).join('');
+    $('#sb2').disabled=false};
+  b.querySelectorAll('.btn')[1].onclick=()=>b.remove();
+};
+
+/* 发送：完整跑一遍 读取 → 审批 → 写入 → 测试 */
+async function send(){
+  const q=inp.value.trim();if(!q||run)return;
+  if(cur<0){T.unshift({t:q.slice(0,16),s:'run',g:'今天',h:''});cur=0}
+  const id=++run;openView('chat');mn.classList.remove('em');$('#ti').textContent=T[cur].t;list();
+  const at=attach;attach=null;renderAttach();
+  add(esc(q)+(at?`<span class="att">📎 ${esc(at.name)} · ${esc(at.size)}</span>`:''),'u');
+  inp.value='';autosize();busy(true);
+  const fin=()=>{busy(false);syncStatus()};
+  const fail=why=>{add(`<div class="tc"><button class="h"><i class="x">✕</i><span>任务终止 · ${esc(why)}</span><em>deny</em></button></div>`);T[cur].s='fail';list();fin()};
+  let a=add('','a');await stream(a,'我先读取 session.ts，确认当前有效期与校验逻辑。',id);if(run!==id)return fin();
+  const r1=decide({action_type:'file_read',target:'src/auth/session.ts',risk:'safe'});
+  const t1=tool('read_file  src/auth/session.ts','读取 42 行 · ttl 写死为 86400',r1);await sleep(RM?0:700);if(run!==id)return fin();done(t1,r1);
+  if(r1.decision==='deny')return fail(r1.reason);
+  a=add('','a');await stream(a,'有效期写死为一天，且没有校验作用域。我会改为读取环境变量并加断言。这一步要写入文件。',id);if(run!==id)return fin();
+  const r2=decide({action_type:'file_write',target:'src/auth/session.ts',risk:'moderate'});
+  if(r2.decision==='deny')return fail(r2.reason);
+  if(r2.decision==='ask'){
+    const gid='apr_'+Math.random().toString(36).slice(2,6);
+    GATES[gid]={status:'pending',risk:'moderate',action_type:'file_write',target:'src/auth/session.ts',policy:PERM.default_policy,
+      title:'允许写入 src/auth/session.ts？',detail:'write_file · +2 −1 · '+r2.reason,reason:r2.reason,
+      decision_source:r2.rule?'rule:'+r2.rule:'policy',decided_by:null,decided_at:null,note:null,requested_at:now()};
+    add(gateCard(gid));syncStatus();
+    const ok=await waitGate(gid);
+    if(ok===null)return fin();
+    if(!ok){add(`<div class="tc"><button class="h"><i class="x">✕</i><span>已拒绝 · 任务终止</span><em>deny</em></button></div>`);T[cur].s='fail';list();return fin()}
+  }else{
+    add(`<div class="tc"><button class="h"><i>✓</i><span>自动通过 · ${esc(r2.reason)}</span><em>${esc(r2.auto||'rule')}</em></button></div>`);
+  }
+  const t2=tool('write_file  src/auth/session.ts','+2 −1',r2);term('$ pnpm test -- auth');await sleep(RM?0:700);if(run!==id)return fin();done(t2,r2);diff();
+  const r3=decide({action_type:'shell_exec',target:'pnpm test -- auth',risk:'safe'});
+  const t3=tool('shell_exec  pnpm test -- auth','退出码 0',r3);await sleep(RM?0:600);if(run!==id)return fin();done(t3,r3);
+  if(r3.decision==='deny')return fail(r3.reason);
+  for(const l of ['PASS  tests/auth/session.test.ts','PASS  tests/auth/token.test.ts','✓ 12 passed']){term(l,l[0]==='✓'?'ok':'');await sleep(RM?0:240)}
+  a=add('','a');await stream(a,'完成：有效期读取 SESSION_TTL（默认 3600 秒），已加作用域校验，测试通过。',id);if(run!==id)return fin();
+  add(`<button class="af" data-act="open-diff"><span class="pm" aria-hidden="true">±</span><span><b>session.ts</b><small><span class="ad">+2</span> <span class="dl">−1</span> · 点击查看 Diff</small></span></button>`);
+  panel(true);T[cur].s='';list();fin();
+}
+$('#go').onclick=()=>{
+  if(inp.disabled){run=0;if(gateWait){gateWait.res(null);gateWait=null}
+    add(`<div class="tc"><button class="h"><i class="w">■</i><span>已中断</span><em>stop</em></button></div>`);busy(false);syncStatus()}
+  else send()};
+inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+const autosize=()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,180)+'px'};
+inp.oninput=autosize;
+
+/* 附件（演示） */
+const ATTS=[{name:'session.ts',size:'1.2 KB'},{name:'error-trace.log',size:'48 KB'},{name:'screenshot.png',size:'312 KB'}];
+let attach=null,attI=0;
+function renderAttach(){const b=$('#att');b.setAttribute('aria-pressed',!!attach);b.textContent=attach?`📎 ${attach.name}`:'＋附件'}
+$('#att').onclick=()=>{attach=attach?null:ATTS[attI++%ATTS.length];renderAttach()};
+
+/* 顶栏 / 输入区开关 */
+const POLICIES=['ask','readonly','auto_safe'];
+$('#pm').onclick=()=>{const i=POLICIES.indexOf(PERM.default_policy);PERM.default_policy=POLICIES[(i+1)%3];SET.dirtyPerm=true;syncStatus();toast('权限策略 → '+PERM.default_policy+'（设置页可保存）')};
+$('#md').onclick=()=>{const ids=MODEL_CONFIG.routes.map(r=>r.route_id);SET.route=ids[(ids.indexOf(SET.route)+1)%ids.length];syncStatus();toast('路由 → '+SET.route)};
+$('#open-set').onclick=$('#open-set2').onclick=()=>openView($('#v-set').hidden?'set':'chat');
+
+/* 全局键盘 */
+document.addEventListener('keydown',e=>{
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key===','){e.preventDefault();openView($('#v-set').hidden?'set':'chat')}
+  else if(mod&&e.key.toLowerCase()==='b'){e.preventDefault();$('#so').click()}
+  else if(e.key==='Escape'){
+    if(app.classList.contains('po'))panel(false);
+    else if(!$('#v-set').hidden)openView('chat');
+    else if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();
+  }
+});
+
+/* 全局点击委托：审批卡 / 工具卡折叠 / Diff 入口 */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');
+  if(b){
+    const act=b.dataset.act,id=b.dataset.id;
+    if(act==='gate-ok')return resolveGate(id,true);
+    if(act==='gate-no')return resolveGate(id,false);
+    if(act==='gate-diff'||act==='open-diff'){diff();tab('df');panel(true);return}
+    if(act==='retry'){toast('task.retry → 已重新排队（演示）');b.disabled=true;return}
+    return;
+  }
+  const h=e.target.closest('.tc .h');
+  if(h){h.classList.toggle('open');h.setAttribute('aria-expanded',h.classList.contains('open'))}
+});
+
+/* =====================================================================
+ * 设置页：字段与 packages/protocol 0.3.0 对齐，每个卡片标注对应 RPC
+ * ===================================================================== */
+const NAV=[
+ {id:'model',name:'模型',ic:'◈',ct:()=>MODEL_CONFIG.providers.length},
+ {id:'perm',name:'权限',ic:'⛨',ct:()=>PERM.rules.length},
+ {id:'usage',name:'用量',ic:'▤',ct:()=>INVOCATIONS.length},
+ {id:'plugin',name:'插件',ic:'⬡',ct:()=>PLUGINS.length},
+ {id:'mcp',name:'MCP',ic:'⇄',ct:()=>MCP_CALLS.length},
+ {id:'runtime',name:'运行时',ic:'⚙',ct:()=>RUNTIME.status.protocol_version}
+];
+const card=(title,rpcs,body)=>`<section class="card"><div class="card-h"><h3>${title}</h3><span class="sp"></span>${rpcs.split(' · ').map(m=>`<code class="rpc">${m}</code>`).join('')}</div><div class="card-b">${body}</div></section>`;
+const sw=(on,act,label,extra='')=>`<button class="sw" role="switch" aria-checked="${on?'true':'false'}" data-act="${act}" ${extra} aria-label="${esc(label)}"></button>`;
+const bdg=(t,tone='')=>`<span class="bdg ${tone}">${esc(t)}</span>`;
+const row=(k,v)=>`<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+const sel=(act,opts,cur,extra='')=>`<select class="inp" data-act="${act}" ${extra}>${opts.map(o=>{const [val,label]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${String(val)===String(cur)?'selected':''}>${esc(label)}</option>`}).join('')}</select>`;
+const stateTone=s=>({active:'ok',completed:'ok',healthy:'ok',ready:'ok',allow:'ok',failed:'bd',error:'bd',unhealthy:'bd',deny:'bd',disabled:'',waiting_dependencies:'wn',degraded:'wn',ask:'wn',pending:'wn',warn:'wn'})[s]||'';
+const head=(title,desc)=>`<div class="setp-h"><div><h2>${title}</h2><p>${desc}</p></div><span class="sp"></span><button class="btn" data-act="close-set">返回对话</button></div>`;
+
+function renderSet(reset){
+  $('#sn').innerHTML='<h6>设置</h6>'+NAV.map(n=>`<button role="tab" id="tab-${n.id}" aria-selected="${SET.tab===n.id}" aria-controls="setp" tabindex="${SET.tab===n.id?0:-1}" data-tab="${n.id}"><span class="ic" aria-hidden="true">${n.ic}</span>${n.name}<span class="ct">${esc(n.ct())}</span></button>`).join('');
+  const p=$('#setp'),y=reset?0:p.scrollTop;
+  p.setAttribute('aria-labelledby','tab-'+SET.tab);
+  p.innerHTML=({model:pModel,perm:pPerm,usage:pUsage,plugin:pPlugin,mcp:pMcp,runtime:pRuntime})[SET.tab]();
+  p.scrollTop=y;
+}
+$('#sn').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;SET.tab=b.dataset.tab;renderSet(true)};
+$('#sn').onkeydown=e=>{
+  if(!['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].includes(e.key))return;
+  e.preventDefault();
+  const i=NAV.findIndex(n=>n.id===SET.tab),d=(e.key==='ArrowDown'||e.key==='ArrowRight')?1:-1;
+  SET.tab=NAV[(i+d+NAV.length)%NAV.length].id;renderSet(true);$('#tab-'+SET.tab).focus();
+};
+
+/* ---------------- 模型 ---------------- */
+function pModel(){
+  const c=MODEL_CONFIG;
+  const roles=['plan','code','review','sub_agent','chat','summarize','title'];
+  const nodeTypes=['plan','agent','sub_agent','tool','hook','review'];
+  const modelOpts=c.providers.flatMap(p=>p.models.map(m=>[p.provider_id+'/'+m.model_id,p.provider_id+' / '+m.model_id]));
+  return head('模型','多模型路由、供应商与密钥。字段与 <code class="rpc">model.config.get</code> / <code class="rpc">model.config.update</code> 对齐，保存带乐观锁 <code class="rpc">expected_revision</code>。')
+  +card('路由配置','model.config.get · model.config.update',`
+    ${row('revision',`<b>${c.revision}</b> <span class="hint">保存时提交 expected_revision=${c.revision}，成功后自增</span>`)}
+    ${row('解析顺序','<span class="mono">node_type_overrides → role_route_ids → default_route_id</span>')}
+    <h4>路由 routes</h4>
+    <div class="tw"><table class="tbl"><thead><tr><th>route_id</th><th>role</th><th>供应商 / 模型</th><th>参数</th><th>fallback</th><th>启用</th><th>默认</th></tr></thead><tbody>
+    ${c.routes.map((r,i)=>`<tr><td>${r.route_id}<br><span class="hint">${esc(r.display_name)}</span></td><td>${bdg(r.role)}</td>
+      <td>${sel('route-model',modelOpts,r.provider_id+'/'+r.model_id,`data-i="${i}" aria-label="${r.route_id} 供应商与模型"`)}</td>
+      <td><span class="hint">temperature ${r.parameters.temperature}<br>max_output ${r.parameters.max_output_tokens}<br>top_p ${r.parameters.top_p??'null'} · seed ${r.parameters.seed??'null'}</span></td>
+      <td>${r.fallback.length?r.fallback.map(f=>`${f.provider_id}/${f.model_id}<br><span class="hint">on: ${f.on.join(', ')}</span>`).join('<br>'):'<span class="hint">—</span>'}</td>
+      <td>${sw(r.enabled,'route-enable',r.route_id+' 启用',`data-i="${i}"`)}</td>
+      <td><input type="radio" name="def-route" ${c.default_route_id===r.route_id?'checked':''} data-act="route-default" data-i="${i}" aria-label="设为默认路由 ${r.route_id}"></td></tr>`).join('')}
+    </tbody></table></div>
+    <h4>角色映射 role_route_ids</h4>
+    <div class="grid2">${roles.map(role=>`<label class="f">${role}${sel('role-route',c.routes.map(r=>[r.route_id,r.route_id+' · '+r.display_name]),c.role_route_ids[role]||'',`data-role="${role}"`)}</label>`).join('')}</div>
+    <h4>节点类型覆盖 node_type_overrides</h4>
+    <div class="grid2">${nodeTypes.map(nt=>`<label class="f">${nt}${sel('node-override',[['','（不覆盖）'],...c.routes.map(r=>[r.route_id,r.route_id])],c.node_type_overrides[nt]||'',`data-nt="${nt}"`)}</label>`).join('')}</div>
+    <h4>Arena（Phase 2 类型预留）</h4>
+    ${row('enabled',sw(c.arena.enabled,'arena-enable','Arena 启用'))}
+    ${row('mode',sel('arena-mode',['parallel','sequential'],c.arena.mode))}
+    ${row('contestants',c.arena.contestants.length?c.arena.contestants.map(x=>bdg(x.label+' → '+x.route_id)).join(' '):'<span class="hint">[]</span>')}
+    ${row('judge_route_id',c.arena.judge_route_id||'<span class="hint">null</span>')}
+    <div class="acts"><button class="btn p" data-act="save-model" ${SET.dirtyModel?'':'disabled'}>保存配置</button><span class="hint">${SET.dirtyModel?'有未保存的修改，将调用 model.config.update':'未修改'}</span></div>`)
+  +card('供应商 providers','model.config.get',c.providers.map((p,i)=>`
+    <h4>${esc(p.display_name)} ${bdg(p.kind)} ${bdg(p.enabled?'enabled':'disabled',p.enabled?'ok':'')}</h4>
+    ${row('provider_id',esc(p.provider_id))}
+    ${row('enabled',sw(p.enabled,'prov-enable',p.provider_id+' 启用',`data-i="${i}"`))}
+    ${p.kind==='mock'?row('latency_ms / simulate_failures',`${p.latency_ms} ms · simulate_failures ${p.simulate_failures}`):''}
+    ${p.base_url?row('base_url',`<input class="inp" value="${esc(p.base_url)}" data-act="prov-baseurl" data-i="${i}" aria-label="${p.provider_id} base_url">`):''}
+    ${p.kind==='anthropic'?row('anthropic_version',esc(p.anthropic_version)):''}
+    ${p.kind==='openai_compatible'?row('organization',p.organization??'<span class="hint">null</span>'):''}
+    ${p.api_key_ref?row('api_key_ref',`${esc(p.api_key_ref)} <span class="hint">只存引用，协议层不落明文</span>`):''}
+    ${row('headers',Object.keys(p.headers||{}).length?Object.entries(p.headers).map(([k,v])=>bdg(k+': '+v)).join(' '):'<span class="hint">{}</span>')}
+    <div class="tw"><table class="tbl"><thead><tr><th>model_id</th><th class="num">上下文</th><th class="num">最大输出</th><th>能力</th><th>标签</th><th>定价 / 1M tokens</th></tr></thead><tbody>
+    ${p.models.map(m=>`<tr><td>${m.model_id}<br><span class="hint">${esc(m.display_name)}</span></td><td class="num">${fmt(m.context_window_tokens)}</td><td class="num">${fmt(m.max_output_tokens)}</td>
+      <td>${Object.entries(m.capabilities).map(([k,v])=>bdg(k.replace('_',' '),v?'ok':'')).join(' ')}</td>
+      <td>${m.tags.map(t=>bdg(t)).join(' ')}</td>
+      <td>${m.pricing?`in $${m.pricing.input_per_million_usd} · out $${m.pricing.output_per_million_usd} · cached ${m.pricing.cached_input_per_million_usd===null?'null':'$'+m.pricing.cached_input_per_million_usd}`:'<span class="hint">null（计入 unpriced）</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`).join(''))
+  +card('API Key','model.apiKey.status · model.apiKey.set · model.apiKey.delete',`
+    <div class="note">密钥明文只存在于 Core 内存，协议层只回传掩码；持久化由 Electron 主进程的 safeStorage 钥匙串负责。写入要求 <code class="rpc">api_key</code> 长度 8–4096。</div>
+    <div class="tw"><table class="tbl"><thead><tr><th>provider</th><th>api_key_ref</th><th>状态</th><th>掩码</th><th>更新时间</th><th>写入 / 移除</th></tr></thead><tbody>
+    ${API_KEYS.keys.map(k=>`<tr><td>${k.provider_id}</td><td>${esc(k.api_key_ref)}</td>
+      <td>${bdg(k.configured?'configured':'未配置',k.configured?'ok':'')}</td>
+      <td>${k.masked_key?esc(k.masked_key):'<span class="hint">null</span>'}</td>
+      <td>${k.updated_at?esc(k.updated_at):'<span class="hint">null</span>'}</td>
+      <td><div style="display:flex;gap:6px;align-items:center"><input class="inp" type="password" minlength="8" placeholder="sk-..." aria-label="${k.provider_id} API Key" data-key-input="${k.provider_id}" style="max-width:150px"><button class="btn sm p" data-act="key-set" data-p="${k.provider_id}">写入</button><button class="btn sm d" data-act="key-del" data-p="${k.provider_id}" ${k.configured?'':'disabled'}>移除</button></div></td></tr>`).join('')}
+    </tbody></table></div>
+    ${row('configured_provider_ids',API_KEYS.configured_provider_ids.map(bdg).join(' ')||'<span class="hint">[]</span>')}`)
+  +card('连通性测试','model.testConnection',`
+    <div class="grid2">
+      <label class="f">provider_id${sel('test-provider',MODEL_CONFIG.providers.map(p=>[p.provider_id,p.provider_id+' · '+p.display_name]),SET.testProvider)}</label>
+      <label class="f">model_id（可选）${sel('test-model',[['','（不指定）'],...MODEL_CONFIG.providers.flatMap(p=>p.models.map(m=>[m.model_id,m.model_id]))],SET.testModel)}</label>
+      <label class="f">timeout_ms<input class="inp" type="number" min="500" max="60000" value="${SET.testTimeout}" data-act="test-timeout" aria-label="超时毫秒"></label>
+    </div>
+    <div class="acts"><button class="btn p" data-act="test-run">运行测试</button><span class="hint">api_key 传 null 时使用 Core 内存里已持有的密钥</span></div>
+    ${TEST_RESULT?`<h4>结果 ModelConnectionTestResult</h4>
+      ${row('ok',bdg(String(TEST_RESULT.ok),TEST_RESULT.ok?'ok':'bd'))}
+      ${row('endpoint',esc(TEST_RESULT.endpoint))}
+      ${row('provider_kind / model_id',`${TEST_RESULT.provider_kind} · ${TEST_RESULT.model_id??'null'}`)}
+      ${row('latency_ms / http_status',`${TEST_RESULT.latency_ms} ms · ${TEST_RESULT.http_status??'null'}`)}
+      ${row('error',TEST_RESULT.error?`${esc(TEST_RESULT.error.code)} · ${esc(TEST_RESULT.error.message)} · retryable ${TEST_RESULT.error.retryable} · source ${TEST_RESULT.error.source}`:'<span class="hint">null</span>')}
+      ${row('checked_at',esc(TEST_RESULT.checked_at))}`:'<div class="hint" style="margin-top:8px">尚未运行</div>'}`);
+}
+
+/* ---------------- 权限 ---------------- */
+function pPerm(){
+  const c=PERM;
+  const acts=['file_read','file_write','file_delete','shell_exec','network_request','model_call','mcp_tool','*'];
+  const riskOpts=[['','null'],'safe','moderate','dangerous'];
+  const pol=[['ask','每次写操作都问你','默认：工作区修改需要用户审批'],
+             ['readonly','只读','只放行 file_read / model_call，其余直接拒绝（豁免也不能绕过）'],
+             ['auto_safe','安全操作自动放行','risk=safe 或命中 allowlist 直接允许，其余仍需审批']];
+  return head('权限','全局权限策略、规则、自动审批、豁免与 allowlist。对话区里的审批卡按同一套规则实时判定。')
+  +card('默认策略','permission.config.get · permission.config.update',`
+    <div class="pol">${pol.map(([v,t,d])=>`<label><input type="radio" name="pol" value="${v}" ${c.default_policy===v?'checked':''} data-act="policy" aria-label="默认策略 ${v}"><b>${v}</b> · ${t}<span>${d}</span></label>`).join('')}</div>
+    ${row('workspace_root',`${esc(c.workspace_root)} <span class="hint">由 Core 同步，界面只读</span>`)}
+    <div class="acts"><button class="btn p" data-act="save-perm" ${SET.dirtyPerm?'':'disabled'}>保存策略</button><span class="hint">${SET.dirtyPerm?'有未保存的修改':'未修改'} · 提交完整 config（含 rules / allowlist / auto_approve_rules / exemptions）</span></div>`)
+  +card('决策顺序','engine/permission-policy.ts',`
+    <ol class="steps">
+      <li>任务级 <code>readonly</code> 直接拒绝写操作</li>
+      <li>启用的 <code>deny</code> 规则优先（豁免与自动审批都不能绕过）</li>
+      <li>完全访问豁免 <code>exemptions</code>：actor + action_type + path_patterns 命中后跳过审批</li>
+      <li>自动审批 <code>auto_approve_rules</code>：命中即放行，仍写审计记录</li>
+      <li>其余 <code>allow / ask</code> 规则按顺序命中</li>
+      <li>未命中规则时按策略与 <code>allowlist</code> 决定</li>
+      <li>Mock 的 approval_mode 只能放宽 ask，不能绕过 deny</li>
+    </ol>
+    <div class="note">pattern 为 null 表示匹配全部；不含 <code>*</code> 时按「相等或前缀」匹配；含 <code>*</code> 时按通配（<code>.*</code> 锚定）匹配。risk_max 表示规则只在动作风险不高于该值时命中。</div>`)
+  +card('规则 rules','permission.config.update',`
+    <div class="tw"><table class="tbl"><thead><tr><th>rule_id</th><th>action_type</th><th>pattern</th><th>decision</th><th>risk_max</th><th>启用</th><th></th></tr></thead><tbody>
+    ${c.rules.map((r,i)=>`<tr><td>${esc(r.rule_id)}<br><span class="hint">${esc(r.description||'')}</span></td>
+      <td>${sel('rule-action',acts,r.action_type,`data-i="${i}" aria-label="${r.rule_id} action_type"`)}</td>
+      <td><input class="inp" value="${esc(r.pattern??'')}" placeholder="null = 全部" data-act="rule-pattern" data-i="${i}" aria-label="${r.rule_id} pattern" style="min-width:110px"></td>
+      <td>${sel('rule-decision',['allow','ask','deny'],r.decision,`data-i="${i}" aria-label="${r.rule_id} decision"`)}</td>
+      <td>${sel('rule-risk',riskOpts,r.risk_max??'',`data-i="${i}" aria-label="${r.rule_id} risk_max"`)}</td>
+      <td>${sw(r.enabled,'rule-enable',r.rule_id+' 启用',`data-i="${i}"`)}</td>
+      <td><button class="btn sm d" data-act="rule-del" data-i="${i}" aria-label="删除规则 ${r.rule_id}">删除</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="acts"><button class="btn sm" data-act="rule-add">＋ 新增规则</button></div>`)
+  +card('自动审批 auto_approve_rules','permission.config.update',`
+    <div class="tw"><table class="tbl"><thead><tr><th>rule_id</th><th>action_type</th><th>pattern</th><th>risk_max</th><th>启用</th><th></th></tr></thead><tbody>
+    ${c.auto_approve_rules.map((r,i)=>`<tr><td>${esc(r.rule_id)}<br><span class="hint">${esc(r.description||'')}</span></td>
+      <td>${sel('auto-action',acts,r.action_type,`data-i="${i}" aria-label="${r.rule_id} action_type"`)}</td>
+      <td><input class="inp" value="${esc(r.pattern??'')}" data-act="auto-pattern" data-i="${i}" aria-label="${r.rule_id} pattern" style="min-width:110px"></td>
+      <td>${sel('auto-risk',riskOpts,r.risk_max??'',`data-i="${i}" aria-label="${r.rule_id} risk_max"`)}</td>
+      <td>${sw(r.enabled,'auto-enable',r.rule_id+' 启用',`data-i="${i}"`)}</td>
+      <td><button class="btn sm d" data-act="auto-del" data-i="${i}" aria-label="删除 ${r.rule_id}">删除</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="acts"><button class="btn sm" data-act="auto-add">＋ 新增自动审批</button></div>`)
+  +card('豁免 exemptions','permission.config.update',`
+    <div class="tw"><table class="tbl"><thead><tr><th>exemption_id</th><th>actor</th><th>action_type</th><th>path_patterns</th><th>启用</th><th></th></tr></thead><tbody>
+    ${c.exemptions.map((x,i)=>`<tr><td>${esc(x.exemption_id)}<br><span class="hint">${esc(x.description||'')}</span></td>
+      <td>${sel('ex-actor',['agent','user','system','*'],x.actor,`data-i="${i}" aria-label="${x.exemption_id} actor"`)}</td>
+      <td>${sel('ex-action',acts,x.action_type,`data-i="${i}" aria-label="${x.exemption_id} action_type"`)}</td>
+      <td><input class="inp" value="${esc(x.path_patterns.join(', '))}" data-act="ex-paths" data-i="${i}" aria-label="${x.exemption_id} path_patterns" style="min-width:130px"></td>
+      <td>${sw(x.enabled,'ex-enable',x.exemption_id+' 启用',`data-i="${i}"`)}</td>
+      <td><button class="btn sm d" data-act="ex-del" data-i="${i}" aria-label="删除 ${x.exemption_id}">删除</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="note">豁免不能绕过显式 deny 规则与 readonly 只读策略。</div>`)
+  +card('allowlist','permission.config.update',`
+    <div class="grid2">
+      ${['commands','paths','hosts'].map(k=>`<div><h4>${k}</h4>
+        <div>${c.allowlist[k].map((v,i)=>`<span class="tag">${esc(v)}<button data-act="al-del" data-k="${k}" data-i="${i}" aria-label="移除 ${esc(v)}">✕</button></span>`).join('')||'<span class="hint">空</span>'}</div>
+        <div style="display:flex;gap:6px;margin-top:6px"><input class="inp" data-al-input="${k}" aria-label="新增 ${k}" placeholder="新增 ${k}"><button class="btn sm" data-act="al-add" data-k="${k}">添加</button></div></div>`).join('')}
+    </div>
+    <div class="note">shell_exec 按命令精确匹配；network_request 按 host 精确匹配；file_* 按目录前缀包含判断。</div>`)
+  +card('待审批与历史','permission.pending.list',`
+    <h4>pending（${Object.values(GATES).filter(g=>g.status==='pending').length}）</h4>
+    ${Object.entries(GATES).filter(([,g])=>g.status==='pending').map(([id])=>gateCard(id)).join('')||'<div class="hint">没有待审批</div>'}
+    <h4>history（${HISTORY.length}）</h4>
+    <div class="tw"><table class="tbl"><thead><tr><th>approval_id</th><th>action</th><th>risk</th><th>policy</th><th>verdict</th><th>decided_by</th><th>note</th></tr></thead><tbody>
+    ${HISTORY.map(h=>`<tr><td>${h.approval_id}</td><td>${h.action.action_type} · ${esc(h.action.target)}</td><td>${bdg(h.action.risk,h.action.risk==='safe'?'ok':h.action.risk==='moderate'?'wn':'bd')}</td><td>${h.policy}</td><td>${bdg(h.verdict,stateTone(h.verdict))}</td><td>${h.decided_by}</td><td>${esc(h.note||'')}</td></tr>`).join('')}
+    </tbody></table></div>`);
+}
+
+/* ---------------- 用量 ---------------- */
+function summarize(groupBy){
+  const blank=()=>({invocation_count:0,failed_invocation_count:0,input_tokens:0,output_tokens:0,cached_input_tokens:0,total_tokens:0,cost_usd:0,priced_invocation_count:0,unpriced_invocation_count:0});
+  const tot=blank(),rows=new Map();
+  const labelOf=(k,g)=>g==='task'?(TASK_TITLES[k]||k)
+    :g==='model'?(MODEL_CONFIG.providers.flatMap(p=>p.models).find(m=>m.model_id===k)?.display_name||k)
+    :g==='provider'?(MODEL_CONFIG.providers.find(p=>p.provider_id===k)?.display_name||k)
+    :g==='route'?(MODEL_CONFIG.routes.find(r=>r.route_id===k)?.display_name||k):k;
+  const list=INVOCATIONS.filter(r=>{
+    const d=r.started_at.slice(0,10);
+    return(!SET.usageFrom||d>=SET.usageFrom)&&(!SET.usageTo||d<=SET.usageTo)});
+  for(const r of list){
+    const key=groupBy==='task'?r.task_id:groupBy==='model'?r.model_id:groupBy==='provider'?r.provider_id:groupBy==='route'?r.route_id:r.started_at.slice(0,10);
+    if(!rows.has(key))rows.set(key,{key,label:labelOf(key,groupBy),first_invoked_at:r.started_at,last_invoked_at:r.started_at,...blank()});
+    const o=rows.get(key),u=r.usage||{};
+    for(const t of [o,tot]){
+      t.invocation_count++;if(r.status==='failed')t.failed_invocation_count++;
+      t.input_tokens+=u.input_tokens||0;t.output_tokens+=u.output_tokens||0;t.cached_input_tokens+=u.cached_input_tokens||0;t.total_tokens+=u.total_tokens||0;
+      if(typeof u.cost_usd==='number'){t.cost_usd+=u.cost_usd;t.priced_invocation_count++}else t.unpriced_invocation_count++}
+    if(r.started_at<o.first_invoked_at)o.first_invoked_at=r.started_at;
+    if(r.started_at>o.last_invoked_at)o.last_invoked_at=r.started_at;
+  }
+  return {group_by:groupBy,totals:tot,rows:[...rows.values()].sort((a,b)=>b.total_tokens-a.total_tokens),generated_at:now()};
+}
+function pUsage(){
+  const s=summarize(SET.usageGroup),t=s.totals;
+  return head('用量','按任务 / 模型 / 供应商 / 路由 / 日期聚合 token 与费用。聚合口径与 <code class="rpc">model.usage.summary</code> 一致。')
+  +card('用量汇总','model.usage.summary',`
+    <div class="acts" style="margin-top:0">
+      <div class="seg" role="group" aria-label="聚合维度">${['task','model','provider','route','day'].map(g=>`<button data-act="usage-group" data-g="${g}" aria-pressed="${SET.usageGroup===g}">${g}</button>`).join('')}</div>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">from<input class="inp" type="date" value="${SET.usageFrom}" data-act="usage-from" aria-label="起始日期" style="width:auto"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">to<input class="inp" type="date" value="${SET.usageTo}" data-act="usage-to" aria-label="结束日期" style="width:auto"></label>
+      <span class="hint">limit ≤ 500 · generated_at ${esc(s.generated_at.slice(11,19))}</span>
+    </div>
+    <div class="met">
+      <div><b>${fmt(t.invocation_count)}</b><span>invocation_count</span></div>
+      <div><b>${fmt(t.failed_invocation_count)}</b><span>failed_invocation</span></div>
+      <div><b>${fmt(t.input_tokens)}</b><span>input_tokens</span></div>
+      <div><b>${fmt(t.output_tokens)}</b><span>output_tokens</span></div>
+      <div><b>${fmt(t.cached_input_tokens)}</b><span>cached_input</span></div>
+      <div><b>${fmt(t.total_tokens)}</b><span>total_tokens</span></div>
+      <div><b>${usd(t.cost_usd)}</b><span>cost_usd</span></div>
+      <div><b>${t.priced_invocation_count} / ${t.unpriced_invocation_count}</b><span>priced / unpriced</span></div>
+    </div>
+    <div class="note">cost_usd 只累加有定价的调用；无定价调用计入 unpriced_invocation_count，避免把「未知费用」当成 0 混进总额。</div>
+    <div class="tw"><table class="tbl"><thead><tr><th>key</th><th>label</th><th class="num">调用</th><th class="num">失败</th><th class="num">input</th><th class="num">output</th><th class="num">cached</th><th class="num">total</th><th class="num">cost</th><th>首次 / 最近</th></tr></thead><tbody>
+    ${s.rows.map(r=>`<tr><td>${esc(r.key)}</td><td>${esc(r.label)}</td><td class="num">${r.invocation_count}</td><td class="num">${r.failed_invocation_count}</td><td class="num">${fmt(r.input_tokens)}</td><td class="num">${fmt(r.output_tokens)}</td><td class="num">${fmt(r.cached_input_tokens)}</td><td class="num">${fmt(r.total_tokens)}</td><td class="num">${usd(r.cost_usd)}</td><td><span class="hint">${r.first_invoked_at.slice(0,16).replace('T',' ')}<br>${r.last_invoked_at.slice(0,16).replace('T',' ')}</span></td></tr>`).join('')||'<tr><td colspan="10"><span class="hint">区间内无调用</span></td></tr>'}
+    </tbody></table></div>`)
+  +card('调用记录','model.invocations.list',`
+    <div class="tw"><table class="tbl"><thead><tr><th>invocation_id</th><th>task</th><th>route / provider / model</th><th>status</th><th class="num">tokens</th><th class="num">cost</th><th>error</th></tr></thead><tbody>
+    ${INVOCATIONS.map(r=>`<tr><td>${r.invocation_id}</td><td>${TASK_TITLES[r.task_id]||r.task_id}</td><td>${r.route_id}<br><span class="hint">${r.provider_id} / ${r.model_id}</span></td>
+      <td>${bdg(r.status,stateTone(r.status))}</td><td class="num">${fmt(r.usage.total_tokens)}</td><td class="num">${typeof r.usage.cost_usd==='number'?usd(r.usage.cost_usd):'<span class="hint">null</span>'}</td>
+      <td>${r.error?`${esc(r.error.code)} · ${esc(r.error.message)}<br><span class="hint">retryable ${r.error.retryable} · source ${r.error.source}</span>`:'<span class="hint">—</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`);
+}
+
+/* ---------------- 插件 ---------------- */
+function pPlugin(){
+  const states=['registered','loading','active','waiting_dependencies','failed','disabled','unloading'];
+  const list=PLUGINS.filter(p=>(SET.includeDisabled||p.state!=='disabled')&&(!SET.pluginState||p.state===SET.pluginState));
+  const p=PLUGINS.find(x=>x.plugin_id===SET.selPlugin)||PLUGINS[0];
+  const fields=p?(CONFIG_FIELDS[p.plugin_id]||[]):[];
+  const m=PLUGIN_METRICS;
+  return head('插件','dsh 兼容插件子系统：生命周期、依赖、能力、配置字段与运行时指标。')
+  +card('已注册插件','plugin.list · plugin.enable',`
+    <div class="acts" style="margin-top:0">
+      <div class="seg" role="group" aria-label="按状态过滤"><button data-act="pl-filter" data-s="" aria-pressed="${!SET.pluginState}">全部</button>${states.map(s=>`<button data-act="pl-filter" data-s="${s}" aria-pressed="${SET.pluginState===s}">${s}</button>`).join('')}</div>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">include_disabled${sw(SET.includeDisabled,'pl-include','包含已禁用插件')}</label>
+    </div>
+    <div class="tw"><table class="tbl"><thead><tr><th>插件</th><th>state</th><th>origin / isolation</th><th>依赖</th><th class="num">调用 / 失败</th><th>启用</th><th>操作</th></tr></thead><tbody>
+    ${list.map(x=>`<tr><td><b>${esc(x.display_name)}</b> ${x.version?bdg(x.version):''}<br><span class="hint">${esc(x.module_id)}</span></td>
+      <td>${bdg(x.state,stateTone(x.state))}</td>
+      <td>${esc(x.origin)}<br><span class="hint">${x.isolation}</span></td>
+      <td>${x.dependencies.map(d=>bdg(d.service+(d.satisfied?'':' ✕'),d.satisfied?'ok':'bd')).join(' ')||'<span class="hint">—</span>'}</td>
+      <td class="num">${fmt(x.metrics.invocations)} / ${fmt(x.metrics.failures)}</td>
+      <td>${sw(x.enabled,'pl-enable',x.display_name+' 启用',`data-p="${x.plugin_id}"`)}</td>
+      <td><button class="btn sm" data-act="pl-select" data-p="${x.plugin_id}">详情</button><button class="btn sm" data-act="pl-reload" data-p="${x.plugin_id}">重载</button><button class="btn sm d" data-act="pl-unload" data-p="${x.plugin_id}">卸载</button></td></tr>`).join('')||'<tr><td colspan="7"><span class="hint">无匹配插件</span></td></tr>'}
+    </tbody></table></div>`)
+  +(p?card('插件详情 · '+esc(p.display_name),'plugin.inspect',`
+    ${row('plugin_id / module_id',`${p.plugin_id} · ${esc(p.module_id)}`)}
+    ${row('loaded_at',p.loaded_at?esc(p.loaded_at):'<span class="hint">null</span>')}
+    ${row('provides',p.provides.map(bdg).join(' ')||'<span class="hint">—</span>')}
+    ${row('manifest',p.manifest?`${esc(p.manifest.package_name)}@${esc(p.manifest.version)} · entry ${esc(p.manifest.entry)} · engines.dsh ${esc(p.manifest.engines_dsh)} · ${bdg(p.manifest.compatible?'compatible':'incompatible',p.manifest.compatible?'ok':'bd')}`:'<span class="hint">null</span>')}
+    ${row('diagnostics',p.diagnostics.map(d=>`<div>${bdg(d.severity,d.severity==='error'?'bd':d.severity==='warning'?'wn':'')} ${esc(d.code)} · ${esc(d.message)}</div>`).join('')||'<span class="hint">无</span>')}
+    ${row('metrics',`load ${p.metrics.load_ms??'null'} ms · reload ×${p.metrics.reload_count} · avg ${p.metrics.avg_invocation_ms??'null'} ms`)}
+    <h4>能力 capabilities</h4>
+    ${p.capabilities.map(c=>`<div class="note"><b>${esc(c.name)}</b> ${bdg(c.capability_id)}<br>${esc(c.summary)}<br><span class="hint">triggers: ${esc(c.triggers.join(' / '))} · params: ${c.parameters.map(q=>q.name+(q.required?'*':'')).join(', ')||'—'} · tags: ${c.tags.join(', ')||'—'}</span></div>`).join('')||'<div class="hint">无</div>'}`)
+   :'')
+  +(p?card('配置 · '+esc(p.display_name),'plugin.inspect · plugin.configure',`
+    ${fields.length?`<div class="grid2">${fields.map(f=>{
+      const v=p.config[f.key];
+      if(f.type==='boolean')return `<label class="f">${f.key}${sw(!!v,'cfg-bool',f.key,`data-k="${f.key}"`)}<span class="hint">${esc(f.description||'')} · default ${f.default}</span></label>`;
+      if(f.enum_values)return `<label class="f">${f.key}${sel('cfg-enum',f.enum_values,v??f.default,`data-k="${f.key}"`)}<span class="hint">${esc(f.description||'')}</span></label>`;
+      return `<label class="f">${f.key}<input class="inp" value="${esc(Array.isArray(v)?v.join(', '):v??'')}" data-act="cfg-val" data-k="${f.key}" aria-label="${f.key}"><span class="hint">${esc(f.description||'')} · ${f.type}${f.required?' · 必填':''} · default ${esc(JSON.stringify(f.default))}</span></label>`}).join('')}</div>
+    <div class="acts"><button class="btn p" data-act="cfg-save" data-p="${p.plugin_id}">保存配置</button><span class="hint">提交 plugin.configure 的 config 对象</span></div>`
+    :'<div class="hint">该插件没有声明 Config 字段（config_fields 为空）。</div>'}
+    ${row('当前 config',`<code class="rpc">${esc(JSON.stringify(p.config))}</code>`)}`):'')
+  +card('加载插件','plugin.load · plugin.loadBundle',`
+    <div class="grid2">
+      <label class="f">module_id<input class="inp" id="ld-module" placeholder="@scope/name 或 ./path" aria-label="module_id"></label>
+      <label class="f">plugin_id（可选）<input class="inp" id="ld-id" placeholder="缺省取模块名" aria-label="plugin_id"></label>
+      <label class="f">isolation${sel('',['in_process','guarded'],'guarded','id="ld-iso"')}</label>
+    </div>
+    <div class="acts"><button class="btn p" data-act="ld-load">加载模块</button></div>
+    <h4>dsh 组合包</h4>
+    <div class="grid2">
+      <label class="f">package_dir<input class="inp" id="ld-dir" placeholder="G:/agent-demo/examples/dsh-mcp-bundle" aria-label="package_dir"></label>
+      <label class="f">layer_id（可选）<input class="inp" id="ld-layer" aria-label="layer_id"></label>
+    </div>
+    <div class="acts"><button class="btn" data-act="ld-bundle">加载组合包</button><span class="hint">package.json 的 dsh.bundle.patch 会展开为组合行</span></div>`)
+  +card('运行时指标','plugin.metrics',`
+    <div class="met">
+      <div><b>${m.scheduler.queued} / ${m.scheduler.running}</b><span>queued / running</span></div>
+      <div><b>${fmt(m.scheduler.completed)}</b><span>completed</span></div>
+      <div><b>${m.scheduler.failed}</b><span>failed</span></div>
+      <div><b>${m.scheduler.avg_wait_ms} ms</b><span>avg_wait</span></div>
+      <div><b>${m.scheduler.avg_run_ms} ms</b><span>avg_run</span></div>
+      <div><b>${m.scheduler.p95_run_ms} ms</b><span>p95_run</span></div>
+      <div><b>${m.plugins.active} / ${m.plugins.total}</b><span>active / total</span></div>
+      <div><b>${m.plugins.waiting} / ${m.plugins.failed} / ${m.plugins.disabled}</b><span>waiting / failed / disabled</span></div>
+      <div><b>${m.concurrency_limit}</b><span>concurrency_limit</span></div>
+      <div><b>${m.generated_modules}</b><span>generated_modules</span></div>
+    </div>`)
+  +card('能力目录','plugin.capabilities.list',`
+    <div class="tw"><table class="tbl"><thead><tr><th>capability_id</th><th>plugin</th><th>名称 / 摘要</th><th>triggers</th><th>parameters</th><th>tags</th></tr></thead><tbody>
+    ${PLUGINS.flatMap(x=>x.capabilities).map(c=>`<tr><td>${c.capability_id}</td><td>${c.plugin_id}</td><td>${esc(c.name)}<br><span class="hint">${esc(c.summary)}</span></td><td>${esc(c.triggers.join(' / '))}</td><td>${c.parameters.map(q=>`${q.name}:${q.type}${q.required?'*':''}`).join(', ')||'—'}</td><td>${c.tags.map(t=>bdg(t)).join(' ')}</td></tr>`).join('')||'<tr><td colspan="6"><span class="hint">无</span></td></tr>'}
+    </tbody></table></div>`);
+}
+
+/* ---------------- MCP ---------------- */
+function pMcp(){
+  const mcpRules=PERM.rules.map((r,i)=>({r,i})).filter(({r})=>r.action_type==='mcp_tool'||r.action_type==='*');
+  const b=PLUGINS.find(x=>x.plugin_id==='dsh-mcp-bridge');
+  return head('MCP','协议 0.3.0 <b>没有 mcp.* 管理 RPC</b>。MCP 在后端只有两处落点：工具调用 kind <code class="rpc">mcp</code>（映射为权限动作 <code class="rpc">mcp_tool</code>）与插件侧的 dsh 组合包。下面是现状、可操作部分与待接入清单。')
+  +card('后端现状（已核对源码）','packages/protocol · permission-policy.ts',`
+    <div class="tw"><table class="tbl"><thead><tr><th>层面</th><th>后端已有</th><th>前端可做</th></tr></thead><tbody>
+      <tr><td>工具调用</td><td>ToolCall.kind = <code class="rpc">mcp</code></td><td>审计与展示调用记录</td></tr>
+      <tr><td>权限门禁</td><td>PermissionActionType = <code class="rpc">mcp_tool</code>，可被规则 / 自动审批 / 豁免命中</td><td>在权限页配置 mcp_tool 规则</td></tr>
+      <tr><td>插件桥接</td><td>dsh 组合包 <code class="rpc">dsh-mcp-bundle</code>（示例与兼容测试）</td><td>加载 / 启用 / 排障</td></tr>
+      <tr><td>Server 注册与连接</td><td>${bdg('缺失','bd')} 无 mcp.server.* / mcp.tool.* 方法</td><td>只能前端占位</td></tr>
+    </tbody></table></div>
+    <div class="note warn">本页不编造后端不存在的接口：Server 注册表单处于禁用状态，提交前需要 Core 补齐下列 RPC。</div>`)
+  +card('经插件暴露的 MCP 能力','plugin.list · plugin.inspect',b?`
+    ${row('插件',`<b>${esc(b.display_name)}</b> ${bdg(b.version||'null')} ${bdg(b.state,stateTone(b.state))}`)}
+    ${row('依赖',b.dependencies.map(d=>bdg(d.service+(d.satisfied?'':' ✕'),d.satisfied?'ok':'bd')).join(' '))}
+    ${row('诊断',b.diagnostics.map(d=>`<div>${bdg(d.severity,d.severity==='error'?'bd':'wn')} ${esc(d.code)} · ${esc(d.message)}</div>`).join(''))}
+    ${row('engines.dsh',`${esc(b.manifest.engines_dsh)} · 当前对齐 0.3.0 · ${bdg(b.manifest.compatible?'compatible':'incompatible',b.manifest.compatible?'ok':'bd')}`)}
+    ${row('能力',b.capabilities.map(c=>`${bdg(c.capability_id)} ${esc(c.summary)}`).join('<br>')||'<span class="hint">—</span>')}
+    <div class="acts"><button class="btn sm" data-act="goto" data-tab="plugin">前往插件页处理</button></div>`:'<div class="hint">未注册 MCP 桥接插件</div>')
+  +card('MCP 工具调用审计','tool call · kind=mcp',`
+    <div class="tw"><table class="tbl"><thead><tr><th>call_id</th><th>server.tool</th><th>action_type</th><th>risk</th><th>verdict</th><th>decided_by</th><th>时间</th><th>error</th></tr></thead><tbody>
+    ${MCP_CALLS.map(c=>`<tr><td>${c.call_id}</td><td>${esc(c.server)}.${esc(c.tool)}</td><td>${c.action_type}</td><td>${bdg(c.risk,c.risk==='safe'?'ok':'wn')}</td><td>${bdg(c.verdict,stateTone(c.verdict))}</td><td>${c.decided_by||'<span class="hint">null</span>'}</td><td><span class="hint">${c.at.slice(0,19).replace('T',' ')}</span></td><td>${c.error?esc(c.error):'<span class="hint">—</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`)
+  +card('mcp_tool 权限规则','permission.config.update',`
+    <div class="tw"><table class="tbl"><thead><tr><th>rule_id</th><th>action_type</th><th>pattern</th><th>decision</th><th>risk_max</th><th>启用</th></tr></thead><tbody>
+    ${mcpRules.map(({r,i})=>`<tr><td>${esc(r.rule_id)}</td><td>${r.action_type}</td><td>${esc(r.pattern??'null')}</td><td>${bdg(r.decision,stateTone(r.decision))}</td><td>${r.risk_max??'null'}</td><td>${sw(r.enabled,'rule-enable',r.rule_id+' 启用',`data-i="${i}"`)}</td></tr>`).join('')||'<tr><td colspan="6"><span class="hint">没有命中 mcp_tool 的规则，未命中时按默认策略决定</span></td></tr>'}
+    </tbody></table></div>
+    <div class="acts"><button class="btn sm" data-act="goto" data-tab="perm">在权限页编辑</button></div>`)
+  +card('待接入：MCP Server 注册','需要后端新增 RPC',`
+    <div class="grid2">
+      <label class="f">server 名称<input class="inp" placeholder="calendar" disabled aria-label="server 名称"></label>
+      <label class="f">transport<select class="inp" disabled aria-label="transport"><option>stdio</option><option>http</option><option>sse</option></select></label>
+      <label class="f">command / url<input class="inp" placeholder="npx -y @modelcontextprotocol/server-calendar" disabled aria-label="command 或 url"></label>
+      <label class="f">env 引用<input class="inp" placeholder="keychain:mcp-calendar" disabled aria-label="env 引用"></label>
+    </div>
+    <div class="acts"><button class="btn p" disabled>注册 Server（待后端支持）</button></div>
+    <h4>需要的 RPC</h4>
+    <div class="tw"><table class="tbl"><thead><tr><th>方法</th><th>用途</th></tr></thead><tbody>
+      <tr><td><code class="rpc">mcp.server.list</code></td><td>列出已注册 Server 与连接状态</td></tr>
+      <tr><td><code class="rpc">mcp.server.add / remove</code></td><td>注册与移除（密钥同样只传引用）</td></tr>
+      <tr><td><code class="rpc">mcp.server.test</code></td><td>连通性测试，复用 model.testConnection 的结果形状</td></tr>
+      <tr><td><code class="rpc">mcp.tool.list</code></td><td>暴露工具清单，供能力目录与权限规则引用</td></tr>
+    </tbody></table></div>`);
+}
+
+/* ---------------- 运行时 ---------------- */
+function pRuntime(){
+  const s=RUNTIME.status,h=RUNTIME.handshake,w=RUNTIME.workspace,ps=RUNTIME.providers,a=RUNTIME.auth;
+  const up=Math.floor(s.uptime_ms/1000);
+  const logs=RUNTIME.logs.filter(l=>!SET.logLevel||l.level===SET.logLevel);
+  return head('运行时','Core 进程状态、能力握手、会话、工作区、Provider 节点池、断点与日志。')
+  +card('Core 状态','runtime.status · runtime.ping · runtime.shutdown',`
+    ${row('state',bdg(s.state,stateTone(s.state)))}
+    ${row('engine',`${s.engine} <span class="hint">mock / real</span>`)}
+    ${row('protocol_version / core_version',`${s.protocol_version} / ${s.core_version}`)}
+    ${row('uptime_ms',`${fmt(s.uptime_ms)} <span class="hint">≈ ${Math.floor(up/3600)}h ${Math.floor(up%3600/60)}m ${up%60}s</span>`)}
+    ${row('active_task_ids',s.active_task_ids.map(t=>bdg(t+' · '+(TASK_TITLES[t]||t))).join(' ')||'<span class="hint">[]</span>')}
+    ${row('queued_tasks',String(s.queued_tasks))}
+    ${row('last_error',s.last_error?esc(s.last_error.code+' · '+s.last_error.message):'<span class="hint">null</span>')}
+    <div class="acts"><button class="btn sm" data-act="rt-refresh">刷新</button><button class="btn sm d" data-act="rt-shutdown">关闭 Core</button><span class="hint">runtime.shutdown({ force: false })</span></div>`)
+  +card('能力握手','CoreHandshake.capabilities',`
+    <div>${Object.entries(h.capabilities).map(([k,v])=>bdg((v?'✓ ':'✕ ')+k,v?'ok':'')).join(' ')}</div>
+    ${row('started_at / workspace_root',`${h.started_at} · ${esc(h.workspace_root)}`)}`)
+  +card('会话','auth.status · auth.logout',`
+    ${row('authenticated',bdg(String(a.authenticated),a.authenticated?'ok':'bd'))}
+    ${row('session_id',a.session_id?esc(a.session_id.slice(0,10))+'…':'<span class="hint">null</span>')}
+    ${row('expires_at',a.expires_at??'<span class="hint">null（进程生命周期内有效）</span>')}
+    <div class="acts"><button class="btn sm d" data-act="auth-logout">退出登录</button><span class="hint">renderer 不接触 Bearer Token，由 Electron 主进程注入</span></div>`)
+  +card('工作区','workspace.info',`
+    ${row('root / name',`${esc(w.root)} · ${esc(w.name)}`)}
+    ${row('exists',bdg(String(w.exists),w.exists?'ok':'bd'))}
+    ${row('is_git_repo / git_branch',`${w.is_git_repo} · ${w.git_branch??'null'}`)}
+    ${row('captured_at',w.captured_at)}`)
+  +card('Provider 节点池','provider.list',`
+    <div class="tw"><table class="tbl"><thead><tr><th>provider</th><th>capabilities</th><th>health</th><th class="num">inflight / max</th><th class="num">priority / weight</th><th>reasoner</th><th class="num">attempts / ok / fail / failover</th><th class="num">延迟 last / avg / p95</th></tr></thead><tbody>
+    ${ps.providers.map(p=>`<tr><td>${esc(p.display_name)}<br><span class="hint">${p.provider_id}</span></td><td>${p.capabilities.map(bdg).join(' ')}</td><td>${bdg(p.health,stateTone(p.health))}</td>
+      <td class="num">${p.inflight} / ${p.max_concurrency}</td><td class="num">${p.priority} / ${p.weight}</td>
+      <td>${p.reasoner_available?'可用':'不可用'} ${p.reasoner_version?bdg(p.reasoner_version):''}<br><span class="hint">probe ${p.last_probe_at??'null'} · 连续失败 ${p.consecutive_failures}</span></td>
+      <td class="num">${p.attempts} / ${p.successes} / ${p.failures} / ${p.failovers}</td>
+      <td class="num">${p.last_latency_ms??'—'} / ${p.avg_latency_ms} / ${p.p95_latency_ms} ms</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="met">${Object.entries(ps.metrics).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    ${row('health_check',`enabled ${ps.health_check.enabled} · interval ${ps.health_check.interval_ms} ms · last_run ${ps.health_check.last_run_at??'null'}`)}`)
+  +card('断点','breakpoint.list',`
+    <div class="tw"><table class="tbl"><thead><tr><th>breakpoint_id</th><th>task</th><th>target</th><th>note</th><th>启用</th></tr></thead><tbody>
+    ${RUNTIME.breakpoints.map((b,i)=>`<tr><td>${b.breakpoint_id}</td><td>${TASK_TITLES[b.task_id]||b.task_id}</td><td>${b.target.type}${b.target.node_type?' · '+b.target.node_type:''}${b.target.step_id?' · '+b.target.step_id:''}</td><td>${esc(b.note||'')}</td><td>${sw(b.enabled,'bp-toggle',b.breakpoint_id+' 启用',`data-i="${i}"`)}</td></tr>`).join('')}
+    </tbody></table></div>`)
+  +card('运行时日志','runtime.logs.list',`
+    <div class="acts" style="margin-top:0"><div class="seg" role="group" aria-label="日志级别"><button data-act="log-level" data-l="" aria-pressed="${!SET.logLevel}">全部</button>${['debug','info','warn','error'].map(l=>`<button data-act="log-level" data-l="${l}" aria-pressed="${SET.logLevel===l}">${l}</button>`).join('')}</div><span class="hint">内存环形缓冲，最多 500 条</span></div>
+    <div class="tw"><table class="tbl"><thead><tr><th>时间</th><th>level</th><th>scope</th><th>message</th><th>data</th></tr></thead><tbody>
+    ${logs.map(l=>`<tr><td><span class="hint">${l.timestamp.slice(11,19)}</span></td><td>${bdg(l.level,l.level==='error'?'bd':l.level==='warn'?'wn':'')}</td><td>${l.scope??'—'}</td><td>${esc(l.message)}</td><td><span class="hint">${l.data?esc(JSON.stringify(l.data)):'null'}</span></td></tr>`).join('')||'<tr><td colspan="5"><span class="hint">无日志</span></td></tr>'}
+    </tbody></table></div>`);
+}
+
+/* ---------------- 设置页交互 ---------------- */
+function applyAct(b){
+  const act=b.dataset.act,i=+b.dataset.i,p=b.dataset.p,k=b.dataset.k;
+  if(!act)return;
+  const m=MODEL_CONFIG,dM=()=>{SET.dirtyModel=true},dP=()=>{SET.dirtyPerm=true};
+  switch(act){
+    case 'close-set':openView('chat');return;
+    case 'goto':SET.tab=b.dataset.tab;renderSet(true);return;
+    /* 模型 */
+    case 'route-model':{const [pv,md]=b.value.split('/');m.routes[i].provider_id=pv;m.routes[i].model_id=md;dM();break}
+    case 'route-enable':m.routes[i].enabled=!m.routes[i].enabled;dM();break;
+    case 'route-default':m.default_route_id=m.routes[i].route_id;dM();break;
+    case 'role-route':m.role_route_ids[b.dataset.role]=b.value;dM();break;
+    case 'node-override':{const nt=b.dataset.nt;if(b.value)m.node_type_overrides[nt]=b.value;else delete m.node_type_overrides[nt];dM();break}
+    case 'arena-enable':m.arena.enabled=!m.arena.enabled;dM();break;
+    case 'arena-mode':m.arena.mode=b.value;dM();break;
+    case 'prov-enable':m.providers[i].enabled=!m.providers[i].enabled;dM();break;
+    case 'prov-baseurl':m.providers[i].base_url=b.value.trim()||m.providers[i].base_url;dM();break;
+    case 'save-model':{const prev=m.revision;m.revision++;SET.dirtyModel=false;toast(`model.config.update · expected_revision=${prev} → revision ${m.revision}`);break}
+    case 'key-set':{const el=$(`[data-key-input="${p}"]`),v=el.value.trim();
+      if(v.length<8){toast('api_key 至少 8 位');return}
+      const kk=API_KEYS.keys.find(x=>x.provider_id===p);kk.configured=true;kk.masked_key=v.slice(0,6)+'••••••••'+v.slice(-4);kk.updated_at=now();
+      if(!API_KEYS.configured_provider_ids.includes(p))API_KEYS.configured_provider_ids.push(p);
+      toast('model.apiKey.set · '+p+'（明文只进 Core 内存）');break}
+    case 'key-del':{const kk=API_KEYS.keys.find(x=>x.provider_id===p);kk.configured=false;kk.masked_key=null;kk.updated_at=null;
+      API_KEYS.configured_provider_ids=API_KEYS.configured_provider_ids.filter(x=>x!==p);toast('model.apiKey.delete · '+p+' · deleted true');break}
+    case 'test-provider':SET.testProvider=b.value;break;
+    case 'test-model':SET.testModel=b.value;break;
+    case 'test-timeout':SET.testTimeout=Math.min(60000,Math.max(500,+b.value||8000));break;
+    case 'test-run':{const pr=m.providers.find(x=>x.provider_id===SET.testProvider);
+      const ok=!!pr&&pr.enabled&&(pr.kind==='mock'||API_KEYS.configured_provider_ids.includes(pr.provider_id));
+      TEST_RESULT={ok,provider_id:SET.testProvider,provider_kind:pr?pr.kind:'mock',model_id:SET.testModel||null,
+        endpoint:pr&&pr.base_url?(pr.kind==='anthropic'?pr.base_url+'/v1/messages':pr.base_url+'/chat/completions'):'memory://'+SET.testProvider,
+        latency_ms:ok?180+Math.floor(Math.random()*300):0,http_status:ok?200:(pr&&!pr.enabled?null:401),checked_at:now(),
+        error:ok?null:{code:pr&&!pr.enabled?'provider_disabled':'auth_error',message:pr&&!pr.enabled?'供应商已停用':'未配置 API Key',retryable:false,source:'model'}};
+      toast('model.testConnection → '+(ok?'ok':'failed'));break}
+    /* 权限 */
+    case 'policy':PERM.default_policy=b.value;dP();syncStatus();break;
+    case 'save-perm':SET.dirtyPerm=false;toast('permission.config.update · default_policy='+PERM.default_policy);break;
+    case 'rule-action':PERM.rules[i].action_type=b.value;dP();break;
+    case 'rule-pattern':PERM.rules[i].pattern=b.value.trim()||null;dP();break;
+    case 'rule-decision':PERM.rules[i].decision=b.value;dP();break;
+    case 'rule-risk':PERM.rules[i].risk_max=b.value||null;dP();break;
+    case 'rule-enable':PERM.rules[i].enabled=!PERM.rules[i].enabled;dP();break;
+    case 'rule-del':PERM.rules.splice(i,1);dP();break;
+    case 'rule-add':PERM.rules.push({rule_id:'rule-'+Math.random().toString(36).slice(2,6),description:'新规则',action_type:'file_write',pattern:null,decision:'ask',risk_max:null,enabled:true});dP();break;
+    case 'auto-action':PERM.auto_approve_rules[i].action_type=b.value;dP();break;
+    case 'auto-pattern':PERM.auto_approve_rules[i].pattern=b.value.trim()||null;dP();break;
+    case 'auto-risk':PERM.auto_approve_rules[i].risk_max=b.value||null;dP();break;
+    case 'auto-enable':PERM.auto_approve_rules[i].enabled=!PERM.auto_approve_rules[i].enabled;dP();break;
+    case 'auto-del':PERM.auto_approve_rules.splice(i,1);dP();break;
+    case 'auto-add':PERM.auto_approve_rules.push({rule_id:'auto-'+Math.random().toString(36).slice(2,6),description:'自动审批',action_type:'shell_exec',pattern:null,risk_max:'safe',enabled:true});dP();break;
+    case 'ex-actor':PERM.exemptions[i].actor=b.value;dP();break;
+    case 'ex-action':PERM.exemptions[i].action_type=b.value;dP();break;
+    case 'ex-paths':PERM.exemptions[i].path_patterns=b.value.split(',').map(s=>s.trim()).filter(Boolean);dP();break;
+    case 'ex-enable':PERM.exemptions[i].enabled=!PERM.exemptions[i].enabled;dP();break;
+    case 'ex-del':PERM.exemptions.splice(i,1);dP();break;
+    case 'al-add':{const key=b.dataset.k,el=$(`[data-al-input="${key}"]`),v=el.value.trim();if(!v)return;PERM.allowlist[key].push(v);dP();break}
+    case 'al-del':PERM.allowlist[b.dataset.k].splice(i,1);dP();break;
+    /* 用量 */
+    case 'usage-group':SET.usageGroup=b.dataset.g;break;
+    case 'usage-from':SET.usageFrom=b.value;break;
+    case 'usage-to':SET.usageTo=b.value;break;
+    /* 插件 */
+    case 'pl-filter':SET.pluginState=b.dataset.s||null;break;
+    case 'pl-include':SET.includeDisabled=!SET.includeDisabled;break;
+    case 'pl-enable':{const x=PLUGINS.find(q=>q.plugin_id===p);x.enabled=!x.enabled;x.state=x.enabled?(x.plugin_id==='vision-ocr'?'failed':'active'):'disabled';toast('plugin.enable · '+p+' → '+x.enabled);break}
+    case 'pl-select':SET.selPlugin=p;break;
+    case 'pl-reload':{const x=PLUGINS.find(q=>q.plugin_id===p);x.metrics.reload_count++;x.metrics.last_reload_ms=30+Math.floor(Math.random()*40);toast('plugin.reload · '+p);break}
+    case 'pl-unload':{const idx=PLUGINS.findIndex(q=>q.plugin_id===p);if(idx>=0){PLUGINS.splice(idx,1);if(SET.selPlugin===p)SET.selPlugin=PLUGINS[0]?PLUGINS[0].plugin_id:''}toast('plugin.unload · '+p+' · unloaded true');break}
+    case 'cfg-bool':{const x=PLUGINS.find(q=>q.plugin_id===SET.selPlugin);x.config[k]=!x.config[k];break}
+    case 'cfg-enum':{const x=PLUGINS.find(q=>q.plugin_id===SET.selPlugin);x.config[k]=b.value;break}
+    case 'cfg-val':{const x=PLUGINS.find(q=>q.plugin_id===SET.selPlugin),f=(CONFIG_FIELDS[x.plugin_id]||[]).find(q=>q.key===k);
+      x.config[k]=f&&f.type==='number'?+b.value:f&&f.type==='array'?b.value.split(',').map(s=>s.trim()).filter(Boolean):b.value;break}
+    case 'cfg-save':toast('plugin.configure · '+p+' · '+JSON.stringify(PLUGINS.find(q=>q.plugin_id===p).config).slice(0,70));return;
+    case 'ld-load':{const mod=$('#ld-module').value.trim();if(!mod){toast('module_id 必填');return}
+      const pid=$('#ld-id').value.trim()||mod.split('/').pop();
+      PLUGINS.push({plugin_id:pid,module_id:mod,display_name:pid,version:null,state:'active',enabled:true,origin:'local_module',isolation:$('#ld-iso').value,config:{},dependencies:[],provides:[],capabilities:[],manifest:null,diagnostics:[],metrics:{load_ms:20,last_reload_ms:null,reload_count:0,invocations:0,failures:0,effect_count:0,avg_invocation_ms:null},loaded_at:now()});
+      SET.selPlugin=pid;toast('plugin.load · '+pid);break}
+    case 'ld-bundle':{const dir=$('#ld-dir').value.trim();if(!dir){toast('package_dir 必填');return}toast('plugin.loadBundle · '+dir+'（演示：未展开组合行）');return}
+    /* 运行时 */
+    case 'rt-refresh':RUNTIME.status.uptime_ms+=12000;toast('runtime.status · state '+RUNTIME.status.state);break;
+    case 'rt-shutdown':toast('runtime.shutdown({ force: false }) → accepted true（演示）');return;
+    case 'auth-logout':RUNTIME.auth={authenticated:false,session_id:null,expires_at:null};toast('auth.logout → authenticated false');break;
+    case 'bp-toggle':RUNTIME.breakpoints[i].enabled=!RUNTIME.breakpoints[i].enabled;toast('breakpoint.set · enabled '+RUNTIME.breakpoints[i].enabled);break;
+    case 'log-level':SET.logLevel=b.dataset.l||null;break;
+  }
+  renderSet();
+}
+const setp=$('#setp');
+setp.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(b)applyAct(b)});
+setp.addEventListener('change',e=>{const b=e.target.closest('select[data-act],input[data-act]');if(b&&b.dataset.act)applyAct(b)});
+
+/* ---------- 启动 ---------- */
+T[0].h=`<div class="m u">把会话有效期改成可配置，并给 token.ts 补测试</div>
+<div class="m a">我先读一下当前实现，再动手改。</div>
+<div class="m plan"><div class="ph">执行计划<span class="sp"></span><em>step.tree.get</em></div>
+ <div class="stp done"><i>✓</i><span>读取 src/auth/session.ts，确认 ttl 与作用域校验</span><em>只读</em></div>
+ <div class="stp run"><i>●</i><span>改写 session：有效期读取 SESSION_TTL</span><em>需审批</em></div>
+ <div class="stp"><i>○</i><span>补充单元测试并运行</span><em>只读</em></div></div>
+<div class="m tc"><button class="h" aria-expanded="false"><i>✓</i><span>read_file  src/auth/session.ts</span><em>allow</em></button><div class="bd">读取 42 行 · ttl 写死为 86400<br>决策：allow · 只读操作直接放行</div></div>
+<div class="m a">实现很直接。下面这一步会写入工作区，按当前策略需要你确认。</div>
+<div class="m">${gateCard('apr_7f3a')}</div>`;
+T[1].h=`<div class="m u">登录经常超时，帮我查一下</div>
+<div class="m a">已定位：token 刷新请求没有超时，网络抖动会无限等待。建议加 5 秒超时并重试一次。</div>
+<figure class="m shot"><svg viewBox="0 0 320 120" role="img" aria-label="超时调用链示意图：refresh 请求在 30 秒后仍未返回"><rect width="320" height="120" fill="#0D1011"/><rect x="14" y="20" width="86" height="26" rx="6" fill="none" stroke="#3A4240"/><text x="57" y="37" fill="#E8ECE9" font-size="10" text-anchor="middle" font-family="monospace">auth.login</text><rect x="118" y="20" width="86" height="26" rx="6" fill="none" stroke="#FFC857"/><text x="161" y="37" fill="#FFC857" font-size="10" text-anchor="middle" font-family="monospace">token.refresh</text><rect x="222" y="20" width="84" height="26" rx="6" fill="none" stroke="#FF5C5C"/><text x="264" y="37" fill="#FF5C5C" font-size="10" text-anchor="middle" font-family="monospace">等待 30s+</text><path d="M100 33h18M204 33h18" stroke="#5E6763"/><path d="M14 76h292" stroke="#3A4240" stroke-dasharray="3 4"/><text x="14" y="96" fill="#8B9590" font-size="10" font-family="monospace">timeout: none → 无限等待</text><text x="14" y="110" fill="#C6FF3D" font-size="10" font-family="monospace">建议: timeout 5000ms + retry 1</text></svg><figcaption>调用链示意 · 演示图，非真实截图</figcaption></figure>
+<div class="m a">要我把超时和重试加到 <code>src/auth/token.ts</code> 吗？</div>`;
+T[2].h=`<div class="m u">用 MCP 把周会写进日历，再把纪要发到邮件</div>
+<div class="m a">我先看 MCP 侧有没有可用的工具。</div>
+<div class="m tc"><button class="h" aria-expanded="false"><i class="x">✕</i><span>mcp.call  calendar.create_event</span><em>deny</em></button><div class="bd">action_type: mcp_tool · risk: moderate<br>error: MCP Server 未连接：mcp.registry 缺失<br>决策：deny · 用户拒绝</div></div>
+<div class="m gt deny"><span class="rk">PLUGIN · dsh-mcp-bridge</span><h3>MCP 桥接插件未就绪</h3><p>依赖服务 mcp.registry 未注册；engines.dsh 要求 &gt;=0.4.0，当前对齐 0.3.0。设置 → MCP 可查看现状与接入路径。</p></div>`;
+T[3].h=`<div class="m u">给 token.ts 补充单元测试</div>
+<div class="m a">已新增 6 个用例，覆盖过期、作用域不符与签名错误。</div>
+<div class="m tc"><button class="h" aria-expanded="false"><i>✓</i><span>shell_exec  pnpm test -- auth</span><em>allow</em></button><div class="bd">退出码 0<br>决策：allow · 命中自动审批规则 auto-tests</div></div>
+<button class="m af" data-act="open-diff"><span class="pm" aria-hidden="true">±</span><span><b>token.test.ts</b><small><span class="ad">+6</span> <span class="dl">−0</span> · 点击查看 Diff</small></span></button>`;
+T[4].h=`<div class="m u">升级依赖到最新</div>
+<div class="m tc"><button class="h" aria-expanded="false"><i class="x">✕</i><span>任务失败 · CORE_RESTARTED</span><em>可重试</em></button><div class="bd">last_error: core 重启导致会话中断</div></div>
+<div class="m"><button class="btn p" data-act="retry">重跑</button></div>`;
+
+list();renderSet();syncStatus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "fixtures": [
+    {
+      "path": "dsh-decoration",
+      "source_repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "source_path": "packages/preset/agent-preset/skills/dsh-doc/templates/decoration",
+      "license": "MIT",
+      "note": "dsh 官方随附的插件组合包模板（dsh.bundle.patch + dsh.client 清单），逐字节复制，未做修改。"
+    },
+    {
+      "path": "dsh-mcp-bundle",
+      "source_repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "source_path": "packages/preset/agent-preset/skills/dsh-doc/templates/mcp",
+      "license": "MIT",
+      "note": "dsh 官方 MCP 组合包模板，逐字节复制；其组合行引用外部包 @deepseek-ai/dsh-mcp-client，用于验证缺失模块诊断。"
+    },
+    {
+      "path": "dsh-message-quotes",
+      "source_repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "source_path": "packages/session/message-quotes",
+      "license": "MIT",
+      "note": "dsh 真实宿主插件（package.json + src/index.ts），逐字节复制，用于验证真实 TS 插件模块与 dsh 清单解析。"
+    },
+    {
+      "path": "tutorial",
+      "source_repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "source_path": "docs/user/develop/basic/index.md, config.md, docs/cordis-tutorial/01-first-plugin.md",
+      "license": "MIT",
+      "note": "官方教程中的插件代码（函数形态、Config schema、apply 抛错、inject 声明）的 JavaScript 等价转写，仅调整语言与文件扩展名。"
+    }
+  ]
+}

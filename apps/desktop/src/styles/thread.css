@@ -1,0 +1,645 @@
+/* =====================================================================
+ * thread.css · 对话流与输入区
+ * ===================================================================== */
+
+.thread-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* 消息画布：包住滚动区，「回到最新」浮标挂在这层，
+ * 这样它贴的是消息区底沿，不会随 composer 长高而错位。 */
+.thread-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.thread-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--accent);
+  font: var(--fs-xs) var(--font-sans);
+  cursor: pointer;
+  box-shadow: var(--elev-2);
+  animation: enter-pop var(--dur-enter) var(--ease-pop) both;
+  translate: -50% 0;
+}
+
+.thread-jump:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* chevron 默认朝右，转 90° 就是朝下 */
+.thread-jump svg {
+  transform: rotate(90deg);
+}
+
+.thread-scroll {
+  flex: 1;
+  min-height: 0;  overflow-y: auto;
+  scroll-behavior: smooth;
+  padding: 18px 20px 8px;
+}
+
+.thread-stream {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---------------- 空态 hero ---------------- */
+
+.thread-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  margin: 12vh auto 0;
+  animation: fade-up var(--dur-4) var(--ease-out);
+}
+
+.thread-hero-kicker {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.22em;
+}
+
+.thread-hero-title {
+  font: 600 var(--fs-3xl)/1.25 var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.thread-hero-sub {
+  color: var(--text-muted);
+  font: var(--fs-xs) var(--font-mono);
+}
+
+.thread-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+  max-width: 620px;
+}
+
+.suggestion {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  transition: color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+
+.suggestion:hover {
+  color: var(--text);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  transform: translateY(-2px);
+}
+
+.thread-empty {
+  margin-top: 14vh;
+}
+
+.thread-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+/* ---------------- 消息 ---------------- */
+
+.thread-enter {
+  animation: fade-up var(--dur-enter) var(--ease-enter);
+}
+
+.thread-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.thread-msg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.thread-msg-role {
+  color: var(--text-muted);
+  font: 500 var(--fs-2xs) var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.thread-msg-time,
+.thread-msg-model {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.thread-msg-time-user {
+  align-self: flex-end;
+}
+
+.thread-msg-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+}
+
+.thread-stream-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse-dot 1s infinite;
+}
+
+.thread-msg-body {
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.thread-msg-assistant .thread-msg-body {
+  padding-left: 1px;
+}
+
+.thread-msg-user {
+  align-self: flex-end;
+  align-items: flex-end;
+  max-width: 82%;
+  padding: 9px 15px;
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--surface-panel);
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+}
+
+.thread-msg-user:hover {
+  border-color: var(--line-strong);
+}
+
+.thread-msg-user .thread-msg-body {
+  font-size: var(--fs-sm);
+}
+
+.thread-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent);
+  animation: caret 1s steps(1) infinite;
+}
+
+/* ---------------- 工具卡 ---------------- */
+
+.thread-tool {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  font: var(--fs-xs) var(--font-mono);
+  overflow: hidden;
+  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+}
+
+.thread-tool:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-soft);
+}
+
+.thread-tool-failed {
+  border-color: var(--danger-line);
+}
+
+.thread-tool-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--text-muted);
+}
+
+.thread-tool-icon {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  flex: none;
+}
+
+.thread-tool-failed .thread-tool-icon {
+  color: var(--danger);
+}
+
+.thread-tool-name {
+  color: var(--text);
+  font-size: var(--fs-xs);
+  flex: none;
+}
+
+.thread-tool-cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.thread-diff-stat {
+  display: inline-flex;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  flex: none;
+}
+
+.diff-add {
+  color: var(--accent);
+}
+
+.diff-del {
+  color: var(--danger);
+}
+
+.thread-tool-status {
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  flex: none;
+}
+
+.thread-tool-status.status-running {
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+
+.thread-tool-status.status-completed {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+
+.thread-tool-status.status-failed {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.thread-tool-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  transition: transform var(--dur-2) var(--ease-out);
+  flex: none;
+}
+
+.thread-tool-chevron.open {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+
+/* 用 grid 1fr/0fr 做展开，避免 height:auto 无法过渡 */
+.thread-tool-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-3) var(--ease-out);
+}
+
+.thread-tool-fold.open {
+  grid-template-rows: 1fr;
+}
+
+.thread-tool-fold > * {
+  overflow: hidden;
+}
+
+.thread-tool-output {
+  margin: 0 12px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font: var(--fs-xs)/1.75 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-inset);
+}
+
+/* ---------------- 产物卡 ---------------- */
+
+.thread-artifact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  max-width: 420px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  text-align: left;
+  color: var(--text);
+  transition: border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.thread-artifact:hover {
+  border-color: var(--accent-line);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+
+.thread-artifact-pm {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 500 var(--fs-sm) var(--font-mono);
+  flex: none;
+}
+
+.thread-artifact-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.thread-artifact-title {
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-artifact-meta {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.thread-artifact-review {
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--text-dim);
+  font: var(--fs-2xs) var(--font-mono);
+  white-space: nowrap;
+}
+
+.review-approved {
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+
+.review-rejected,
+.review-changes_requested {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.review-in_review {
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+
+/* ---------------- 审批卡 ---------------- */
+
+.thread-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid var(--warn-line);
+  border-radius: 12px;
+  background: var(--warn-soft);
+  animation: gate-in var(--dur-enter) var(--ease-pop);
+}
+
+.thread-gate.risk-dangerous {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+.thread-gate-kicker {
+  color: var(--warn);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.12em;
+}
+
+.thread-gate.risk-dangerous .thread-gate-kicker {
+  color: var(--danger);
+}
+
+.thread-gate-title {
+  color: var(--text);
+  font: 500 var(--fs-md) var(--font-sans);
+}
+
+.thread-gate-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  word-break: break-all;
+}
+
+.thread-gate-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------- 输入区 ---------------- */
+
+.composer {
+  flex: none;
+  padding: 8px 20px 12px;
+  background: linear-gradient(
+    to top,
+    var(--bg) 62%,
+    color-mix(in srgb, var(--bg) 0%, transparent)
+  );
+}
+
+.composer-box {
+  max-width: 760px;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  transition: border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+
+.composer-box:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: var(--halo-accent);
+  transform: translateY(-1px);
+}
+
+.composer-input {
+  width: 100%;
+  padding: 13px 16px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 var(--fs-md)/1.7 var(--font-sans);
+  outline: none;
+  resize: none;
+  min-height: 52px;
+  max-height: 180px;
+}
+
+.composer-input::placeholder {
+  color: var(--text-dim);
+}
+
+.composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px;
+  flex-wrap: wrap;
+}
+
+.composer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font: var(--fs-xs) var(--font-mono);
+  transition: border-color var(--dur-1), color var(--dur-1);
+}
+
+.composer-pill:hover,
+.composer-pill:focus-within {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+
+.composer-pill-key {
+  color: var(--text-dim);
+}
+
+.composer-pill select {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: var(--fs-xs) var(--font-mono);
+  outline: none;
+  max-width: 190px;
+}
+
+.composer-meta {
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+}
+
+.composer-spacer {
+  flex: 1;
+}
+
+.composer-send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: var(--fs-lg);
+  flex: none;
+  transition: transform var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out), opacity var(--dur-1);
+}
+
+.composer-send:hover:not(:disabled) {
+  box-shadow: var(--halo-accent);
+  transform: translateY(-1px);
+}
+
+.composer-send:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.composer-stop {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--danger);
+  flex: none;
+  transition: transform var(--dur-1);
+}
+
+.composer-stop:hover {
+  transform: scale(1.05);
+}
+
+.composer-stop-square {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--on-danger);
+}
+
+.composer-hint {
+  max-width: 760px;
+  margin: 6px auto 0;
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  text-align: right;
+}

@@ -1,0 +1,361 @@
+/* =====================================================================
+ * hud.css · 仪表区组件
+ *
+ * 只服务「仪器感」的三类元素：线框加载器、七段读数、连接期自检读数，
+ * 以及 Arena 的轨道式对比条。不进卡片体系，不影响既有圆角与边框。
+ *
+ * 来源（详见 THIRD_PARTY_NOTICES.md）：
+ *   - .wf-*      → mdrbx/nerv-ui WireframeLoader（MIT），改写为纯 CSS
+ *   - .seg-*     → mdrbx/nerv-ui SegmentDisplay（MIT），去定时器与配色
+ *   - .boot-*    → GitSquared/edex-ui 开机画面观感（GPL-3.0，未复制代码）
+ * ===================================================================== */
+
+/* ---------------- 线框八面体加载器 ---------------- */
+
+.wf-loader {
+  --wf-color: var(--accent);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 绕 Y 轴自转。preserve-3d 让压扁的菱形看起来像在转动，
+ * 而不是缩放抖动。 */
+.wf-stage {
+  animation: wf-rotate var(--wf-speed, 2.5s) linear infinite;
+  transform-style: preserve-3d;
+}
+
+@keyframes wf-rotate {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+.wf-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* pathLength=1 已把每条边的度量归一化，所以这里能和组件共用一套
+ * dasharray，不用为不同周长分别取值。 */
+.wf-edge {
+  fill: none;
+  stroke: var(--wf-color);
+  stroke-linejoin: miter;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: wf-draw 900ms var(--ease-out) forwards;
+}
+
+@keyframes wf-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wf-edge-main {
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 3px var(--accent-halo));
+}
+
+.wf-edge-soft {
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.wf-edge-inner {
+  stroke-width: 0.8;
+  opacity: 0.3;
+}
+
+.wf-edge-hair {
+  stroke-width: 0.5;
+  opacity: 0.2;
+}
+
+.wf-label {
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--wf-color);
+  animation: wf-blink 1.2s steps(1, end) infinite;
+}
+
+@keyframes wf-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 小号：塞进按钮或状态行时用 */
+.wf-loader-sm .wf-label {
+  display: none;
+}
+
+/* ---------------- 七段数码管 ---------------- */
+
+.seg-display {
+  --seg-on: var(--accent);
+  --seg-off: var(--line);
+  --seg-glow: var(--accent-halo);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seg-display[data-warn='true'] {
+  --seg-on: var(--danger);
+  --seg-glow: var(--danger-soft);
+}
+
+.seg-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5px;
+  padding: 3px 6px;
+  border: var(--hairline) solid var(--hud-line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+}
+
+/* 灭段保留极淡的痕迹，像真数码管；全透明会显得数字在「跳」 */
+.seg-bar {
+  stroke: var(--seg-off);
+  transition: stroke var(--dur-1) linear;
+}
+
+.seg-bar[data-lit='true'] {
+  stroke: var(--seg-on);
+  filter: drop-shadow(0 0 2.5px var(--seg-glow));
+}
+
+.seg-colon {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 1px;
+}
+
+.seg-colon i {
+  width: 2.4px;
+  height: 2.4px;
+  border-radius: 0.5px;
+  background: var(--seg-on);
+}
+
+.seg-label {
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ---------------- 连接期自检读数 ----------------
+ * 数据全部来自真实握手结果。拿不到就是「未就绪」，不做假进度。
+ */
+
+.boot-readout {
+  display: grid;
+  gap: 3px;
+  width: min(400px, 100%);
+  margin: 22px auto 0;
+  text-align: left;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.boot-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 5px;
+  margin-bottom: 3px;
+  border-bottom: var(--hairline) solid var(--line);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+}
+
+.boot-head-state[data-ready='false'] {
+  color: var(--warn);
+}
+
+.boot-head-state[data-ready='true'] {
+  color: var(--accent);
+}
+
+.boot-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.boot-key {
+  flex: none;
+  min-width: 76px;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+/* 点线引导：比虚线好对齐，不随字号抖动 */
+.boot-dots {
+  flex: 1;
+  align-self: flex-end;
+  margin-bottom: 4px;
+  border-bottom: var(--hairline) dotted var(--line-strong);
+}
+
+.boot-val {
+  flex: none;
+  max-width: 58%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+}
+
+.boot-val[data-set='true'] {
+  color: var(--accent);
+}
+
+.boot-tail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: var(--hairline) solid var(--line);
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.boot-caret {
+  flex: none;
+  width: 6px;
+  height: 11px;
+  background: var(--accent);
+  animation: caret 1s steps(1, end) infinite;
+}
+
+/* ---------------- Arena 轨道式对比 ----------------
+ * 用「轨道 + 填充」而不是柱状图：同一行里能直接对上延迟大小，
+ * 层级也比图表轻，符合「rails / stacks / zones」的语法取向。
+ */
+
+.arena-rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.arena-rail-track {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.arena-rail-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  border-radius: 1px;
+  transform-origin: left center;
+  background: var(--text-dim);
+  transition: transform var(--dur-3) var(--ease-out);
+}
+
+.arena-result-win .arena-rail-fill {
+  background: var(--accent);
+}
+
+.arena-result[data-failed='true'] .arena-rail-fill {
+  background: var(--danger);
+}
+
+.arena-rail-val {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
+
+/* Arena 运行中的实时读数：线框指示器 + 已用时 */
+.arena-run-live {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius-nested);
+  background: var(--surface-inset);
+  animation: fade-up var(--dur-2) var(--ease-out) both;
+}
+
+.arena-run-live-split {
+  width: var(--hairline);
+  align-self: stretch;
+  background: var(--line);
+}
+
+/* 结果汇总：总耗时 + 参赛统计 */
+.arena-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: var(--hairline) solid var(--line);
+}
+
+.arena-summary-note {
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+}
+
+/* ---------------- 站点接入 ---------------- */
+
+/* 终端视图：只上框，不加导轨——竖线会穿过每一行日志 */
+.terminal-view.hud-frame {
+  padding: calc(var(--hud-inset) + 4px);
+  /* 扫掠光带从 -18% 起跑，必须裁掉，否则会盖到面板标题上。
+   * 用 clip 而不是 hidden：不新建滚动容器，子级滚动不受影响。 */
+  overflow: clip;
+}
+
+/* 空态准星要够高，否则十字导轨挤成一团 */
+.settings-empty.hud-cross {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 130px;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-stage,
+  .wf-label,
+  .boot-caret {
+    animation: none;
+  }
+
+  .wf-edge {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

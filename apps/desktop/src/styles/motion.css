@@ -1,0 +1,475 @@
+/* =====================================================================
+ * motion.css · 关键帧、响应式与降级
+ *
+ * 动效原则：
+ * 1. 信息到达用 fade-up（120–400ms），不阻塞阅读；
+ * 2. 结构变化（面板/抽屉/折叠）用 ease-out 长曲线，位移小、幅度克制；
+ * 3. 持续态（运行中/流式/健康）用低频脉冲，避免呼吸灯式干扰；
+ * 4. prefers-reduced-motion 下全部退化为瞬时状态，不做位移。
+ * ===================================================================== */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent-halo);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(0, 0, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes drawer-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+@keyframes gate-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  60% {
+    box-shadow: 0 0 0 4px var(--warn-soft);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+@keyframes win-in {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent-halo);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(0, 0, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+/* ---------------- 微交互补充 ----------------
+ * 列表入场做 16ms 级联，避免整屏一起“闪出来”；
+ * 按压反馈只作用于行级目标，避免点击祖先容器时整块抖动。
+ */
+
+.thread-group .thread-item {
+  animation: fade-in var(--dur-2) var(--ease-out) both;
+}
+
+.thread-group .thread-item:nth-of-type(2) {
+  animation-delay: 18ms;
+}
+
+.thread-group .thread-item:nth-of-type(3) {
+  animation-delay: 36ms;
+}
+
+.thread-group .thread-item:nth-of-type(4) {
+  animation-delay: 54ms;
+}
+
+.thread-group .thread-item:nth-of-type(5) {
+  animation-delay: 72ms;
+}
+
+.thread-item,
+.artifact-list-card,
+.mcp-tool,
+.arena-route {
+  transition: transform var(--dur-0) var(--ease-press),
+    background-color var(--dur-1) var(--ease-swift),
+    border-color var(--dur-1) var(--ease-swift);
+}
+
+/* 可点列表行：悬停上抬 1px 用位移代替阴影，扫读密集列表时不抖；
+   按压态写在后面，保证按住时不残留悬停位移。 */
+.thread-item:hover,
+.artifact-list-card:hover,
+.mcp-tool:hover,
+.arena-route:hover {
+  transform: translateY(-1px);
+}
+
+.thread-item:active,
+.artifact-list-card:active,
+.mcp-tool:active,
+.arena-route:active {
+  transform: scale(0.985);
+}
+
+.settings-content > .card {
+  animation: fade-up var(--dur-3) var(--ease-out) both;
+}
+
+.settings-content > .card:nth-of-type(2) {
+  animation-delay: 40ms;
+}
+
+.settings-content > .card:nth-of-type(3) {
+  animation-delay: 80ms;
+}
+
+.settings-content > .card:nth-of-type(4) {
+  animation-delay: 120ms;
+}
+
+/* 行内评论 / 审批卡：边框用 background-position 扫光提示“待处理” */
+.thread-gate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* ---------------- 转场 / 换页 / 数值 ----------------
+ * 统一用令牌里的指数减速曲线，禁止回弹；三种动效各自只回答一个问题：
+ * 主题切换（屏幕变了）、右栏换页（内容变了）、计数变化（数字变了）。
+ */
+
+/* 主题切换：View Transition 取切换前后两帧快照交叉淡化，避免深色 HUD 硬闪成浅色。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root) {
+  animation-name: theme-out;
+}
+
+::view-transition-new(root) {
+  animation-name: theme-in;
+}
+
+@keyframes theme-out {
+  to {
+    opacity: 0;
+    transform: scale(0.996);
+  }
+}
+
+@keyframes theme-in {
+  from {
+    opacity: 0;
+    transform: scale(1.004);
+  }
+}
+
+/* 右栏换页：内容整体轻抬淡入，让“换了一页”可被看见，而不是原地替换。 */
+.right-tab-body {
+  animation: fade-up var(--dur-2) var(--ease-out) both;
+}
+
+/* 状态栏计数：靠 key 重挂载只在数值真正变化时播一次，常驻数字不会反复动。 */
+.sb-count {
+  display: inline-block;
+  min-width: 1ch;
+  font-variant-numeric: tabular-nums;
+  animation: count-bump var(--dur-3) var(--ease-pop) both;
+}
+
+@keyframes count-bump {
+  from {
+    opacity: 0.35;
+    color: var(--accent);
+    transform: translateY(3px) scale(0.9);
+  }
+  60% {
+    color: var(--accent);
+  }
+}
+
+/* 时间线连线：新步骤挂载时从上个节点往下长出来，读起来像“接线”而不是“刷新”。 */
+.timeline-rail {
+  transform-origin: top center;
+  animation: rail-draw var(--dur-3) var(--ease-out) both;
+}
+
+@keyframes rail-draw {
+  from {
+    opacity: 0;
+    transform: scaleY(0.3);
+  }
+}
+
+/* “回到最新”是条件出现的浮层，出现时从上方落下，避免凭空冒出来抢视线。 */
+.thread-jump {
+  animation: unfold var(--dur-2) var(--ease-out) both;
+}
+
+/* Toast：入场收紧到 220ms；退场单独一条，容器据 leaving 标记多留 180ms 播完再卸载。 */
+.toast {
+  animation: toast-in var(--dur-2) var(--ease-out) both;
+}
+
+.toast-leaving {
+  animation: toast-out 180ms var(--ease-out) forwards;
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* reduced-motion 的全局兜底匹配不到 View Transition 伪元素，这里单独补一条。 */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* ---------------- 响应式 ---------------- */
+
+@media (max-width: 1440px) {
+  :root {
+    --sidebar-width: 268px;
+    --panel-width: 380px;
+  }
+}
+
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-width: 248px;
+    --panel-width: 340px;
+  }
+
+  .settings-nav {
+    width: 152px;
+  }
+
+  /* 状态栏按优先级让位：先撤快捷键提示，再撤工作区路径，
+     保证任务状态与待审批数在任何窗口宽度下都不被截断。 */
+  .sb-keys {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .sidebar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    box-shadow: var(--shadow-lift);
+  }
+
+  .app[data-sidebar='collapsed'] .sidebar {
+    margin-left: 0;
+    transform: translateX(-100%);
+  }
+
+  .sidebar {
+    transform: translateX(0);
+    transition: transform var(--dur-3) var(--ease-out);
+  }
+
+  .right-panel {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 22;
+    width: min(var(--panel-w, 420px), 92vw);
+    box-shadow: var(--shadow-lift);
+  }
+
+  /* 抽屉化后没有可拖拽的左侧边界，隐藏手柄 */
+  .panel-resizer {
+    display: none;
+  }
+
+  .settings-view {
+    flex-direction: column;
+  }
+
+  .settings-nav {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px 8px;
+  }
+
+  .settings-nav-head,
+  .settings-nav-foot {
+    display: none;
+  }
+
+  .settings-nav-item {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .sb-path {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar-meta {
+    display: none;
+  }
+
+  .thread-scroll {
+    padding: 12px 14px 6px;
+  }
+
+  .composer {
+    padding: 6px 12px 10px;
+  }
+
+  .thread-hero-title {
+    font-size: var(--fs-2xl);
+  }
+
+  .settings-content {
+    padding: 12px 12px 20px;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .arena-history-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .sb-keys,
+  .sb-path {
+    display: none;
+  }
+}
+
+/* ---------------- 降级 ----------------
+ * 两个触发源走同一套结果：系统级 prefers-reduced-motion，
+ * 以及设置页 · 界面 · 动效里的显式选择（写 documentElement.dataset.motion）。
+ * 后者是给「系统没开、但这个界面太晃」的人用的——不能只照顾系统开关。
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  scroll-behavior: auto !important;
+}

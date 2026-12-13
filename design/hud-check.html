@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>HUD 组件验收</title>
+    <!-- 直接引用真实样式入口，不是另写一套 -->
+    <link rel="stylesheet" href="../apps/desktop/src/styles.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 22px 24px 28px;
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.5 var(--font-sans);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font: 600 15px/1.3 var(--font-sans);
+        letter-spacing: 0.01em;
+      }
+      .lede {
+        margin: 0 0 20px;
+        color: var(--text-dim);
+        font-size: 11.5px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .cell {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface-panel);
+        padding: 12px 14px;
+      }
+      .cell h2 {
+        margin: 0 0 10px;
+        font: 600 10.5px/1.4 var(--font-mono);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--text-dim);
+      }
+      .term {
+        height: 178px;
+        border-radius: var(--radius-sm);
+        background: var(--surface-inset);
+        font: 11px/1.7 var(--font-mono);
+        color: var(--text-muted);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        overflow: hidden;
+      }
+      .term b {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .term .dim {
+        color: var(--text-dim);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .rail-demo {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      /* 直接用真实的 .arena-result，不再叠加自定义类——否则同优先级下
+         本页 <style> 会盖掉 .arena-result-win 的高亮边框 */
+      .rail-demo .arena-result {
+        font: 10.5px/1.4 var(--font-mono);
+      }
+      .boot-wrap {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--surface-panel);
+        padding: 14px 16px;
+      }
+      .kicker {
+        font: 500 10.5px/1.4 var(--font-mono);
+        letter-spacing: 0.22em;
+        color: var(--text-dim);
+        cursor: default;
+      }
+      .span-2 {
+        grid-column: span 2;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>HUD 组件验收</h1>
+    <p class="lede">
+      全部走真实 styles.css。取用 nerv-ui（MIT）的框套框语法与两枚零依赖组件，
+      edex-ui（GPL-3.0）只重写理念。视觉身份仍是 AGENT·CORE。
+    </p>
+
+    <div class="grid">
+      <!-- 1. 仪表框 -->
+      <div class="cell">
+        <h2>hud-frame · 终端仪表框</h2>
+        <div class="term hud-frame">
+          <span><b>[core]</b> ready · engine mock</span>
+          <span><b>[mcp]</b> connect npx @modelcontextprotocol/server-filesystem</span>
+          <span class="dim">handshake ok · protocol 0.2.0</span>
+          <span><b>[tool]</b> workspace.readFile → 204 ms</span>
+          <span class="dim">step 3/7 · artifact code_diff 已生成</span>
+          <span><b>[gate]</b> 写入前确认：apps/desktop/src/App.tsx</span>
+          <span class="dim">sweep 5.6s linear infinite</span>
+        </div>
+      </div>
+
+      <!-- 2. 空态准星 -->
+      <div class="cell">
+        <h2>hud-cross · 空态准星</h2>
+        <div class="settings-empty hud-cross" style="min-height: 178px">
+          还没有配置 MCP Server。<br />
+          <span style="color: var(--text-dim)">十字导轨只在没有内容的地方用</span>
+        </div>
+      </div>
+
+      <!-- 3. 线框加载器 -->
+      <div class="cell">
+        <h2>WireframeLoader · 零依赖</h2>
+        <div class="row" style="justify-content: center; padding: 22px 0">
+          <div class="wf-loader">
+            <div class="wf-stage">
+              <svg class="wf-svg" width="54" height="54" viewBox="0 0 100 100" fill="none">
+                <polygon class="wf-edge wf-edge-main" points="50,5 95,50 50,95 5,50" pathLength="1" />
+                <line class="wf-edge wf-edge-soft" x1="5" y1="50" x2="95" y2="50" pathLength="1" />
+                <line class="wf-edge wf-edge-soft" x1="50" y1="5" x2="50" y2="95" pathLength="1" />
+                <polygon class="wf-edge wf-edge-inner" points="50,25 75,50 50,75 25,50" pathLength="1" />
+              </svg>
+            </div>
+            <span class="wf-label mono">Multi-route run</span>
+          </div>
+        </div>
+        <p class="lede" style="margin: 0">
+          描边展开 + 绕 Y 自转，纯 CSS，无 framer-motion。
+        </p>
+      </div>
+
+      <!-- 4. 七段读数 -->
+      <div class="cell">
+        <h2>SegmentDisplay · 零依赖</h2>
+        <div class="row" style="gap: 18px">
+          <span class="seg-display" role="timer">
+            <span class="seg-label mono">Total</span>
+            <span class="seg-digits" data-seg="02:14" data-variant="sm"></span>
+          </span>
+          <span class="seg-display" data-warn="true">
+            <span class="seg-label mono">Elapsed</span>
+            <span class="seg-digits" data-seg="02:37" data-variant="md"></span>
+          </span>
+        </div>
+        <p class="lede" style="margin: 10px 0 0">
+          左：正常（accent）。右：超过阈值（danger）。段码由下方脚本按
+          与组件同一张表生成，不手写路径。
+        </p>
+      </div>
+
+      <!-- 5. 轨道对比 -->
+      <div class="cell">
+        <h2>Arena 轨道 · rails</h2>
+        <div class="rail-demo">
+          <div class="arena-result arena-result-win">
+            <div style="display: flex; justify-content: space-between">
+              <span>mock-fast</span><span style="color: var(--text-dim)">420ms</span>
+            </div>
+            <div class="arena-rail">
+              <span class="arena-rail-track"><span class="arena-rail-fill" style="width: 24%"></span></span>
+              <span class="arena-rail-val mono">延迟 0.42s</span>
+            </div>
+          </div>
+          <div class="arena-result">
+            <div style="display: flex; justify-content: space-between">
+              <span>mock-balanced</span><span style="color: var(--text-dim)">980ms</span>
+            </div>
+            <div class="arena-rail">
+              <span class="arena-rail-track"><span class="arena-rail-fill" style="width: 56%"></span></span>
+              <span class="arena-rail-val mono">延迟 0.98s</span>
+            </div>
+          </div>
+          <div class="arena-result" data-failed="true">
+            <div style="display: flex; justify-content: space-between">
+              <span>mock-deep</span><span style="color: var(--text-dim)">1750ms</span>
+            </div>
+            <div class="arena-rail">
+              <span class="arena-rail-track"><span class="arena-rail-fill" style="width: 100%"></span></span>
+              <span class="arena-rail-val mono">失败</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. 标题闪动 -->
+      <div class="cell">
+        <h2>glitch-mark · 悬停触发</h2>
+        <div class="row" style="height: 178px; justify-content: center">
+          <span class="kicker glitch-mark" data-text="AGENT · CORE" tabindex="0">AGENT · CORE</span>
+        </div>
+        <p class="lede" style="margin: 0">
+          静息完全可读；悬停/聚焦时才两片错位闪动。
+        </p>
+      </div>
+
+      <!-- 7. 自检读数 -->
+      <div class="cell span-2">
+        <h2>BootReadout · 连接期自检</h2>
+        <div class="boot-wrap">
+          <div class="boot-readout mono">
+            <span class="boot-head">
+              SELF-CHECK
+              <span class="boot-head-state" data-ready="false">RESOLVING</span>
+            </span>
+            <span class="boot-row">
+              <span class="boot-key">LINK</span>
+              <span class="boot-dots"></span>
+              <span class="boot-val" data-set="true">starting</span>
+            </span>
+            <span class="boot-row">
+              <span class="boot-key">CORE</span>
+              <span class="boot-dots"></span>
+              <span class="boot-val" data-set="false">未就绪</span>
+            </span>
+            <span class="boot-row">
+              <span class="boot-key">WORKSPACE</span>
+              <span class="boot-dots"></span>
+              <span class="boot-val" data-set="false">未就绪</span>
+            </span>
+            <span class="boot-row">
+              <span class="boot-key">ENGINE</span>
+              <span class="boot-dots"></span>
+              <span class="boot-val" data-set="true">mock</span>
+            </span>
+            <span class="boot-tail">
+              <span class="boot-caret"></span>
+              等待 core.ready
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 段码示范：按与 SegmentDisplay 相同的段码表生成，避免手写路径出错 -->
+    <script>
+      const SEG = {
+        '0': [1, 1, 1, 1, 1, 1, 0],
+        '1': [0, 1, 1, 0, 0, 0, 0],
+        '2': [1, 1, 0, 1, 1, 0, 1],
+        '3': [1, 1, 1, 1, 0, 0, 1],
+        '4': [0, 1, 1, 0, 0, 1, 1],
+        '5': [1, 0, 1, 1, 0, 1, 1],
+        '6': [1, 0, 1, 1, 1, 1, 1],
+        '7': [1, 1, 1, 0, 0, 0, 0],
+        '8': [1, 1, 1, 1, 1, 1, 1],
+        '9': [1, 1, 1, 1, 0, 1, 1]
+      }
+      const SIZE = {
+        sm: { w: 13, h: 22, stroke: 2.4, gap: 2 },
+        md: { w: 17, h: 29, stroke: 3.2, gap: 3 }
+      }
+      const paths = (w, h, s) => {
+        const pad = s * 0.8
+        const half = h / 2
+        const inner = w - pad * 2
+        return [
+          `M ${pad + s} ${pad} L ${pad + inner - s} ${pad}`,
+          `M ${w - pad} ${pad + s} L ${w - pad} ${half - s / 2}`,
+          `M ${w - pad} ${half + s / 2} L ${w - pad} ${h - pad - s}`,
+          `M ${pad + s} ${h - pad} L ${pad + inner - s} ${h - pad}`,
+          `M ${pad} ${half + s / 2} L ${pad} ${h - pad - s}`,
+          `M ${pad} ${pad + s} L ${pad} ${half - s / 2}`,
+          `M ${pad + s} ${half} L ${pad + inner - s} ${half}`
+        ]
+      }
+      for (const host of document.querySelectorAll('[data-seg]')) {
+        const dims = SIZE[host.dataset.variant || 'sm']
+        const text = host.dataset.seg
+        host.innerHTML = text
+          .split('')
+          .map((ch) => {
+            if (ch === ':') {
+              return '<span class="seg-colon"><i></i><i></i></span>'
+            }
+            const lit = SEG[ch] || [0, 0, 0, 0, 0, 0, 0]
+            const bars = paths(dims.w, dims.h, dims.stroke)
+              .map(
+                (d, i) =>
+                  `<path class="seg-bar" data-lit="${lit[i] ? 'true' : 'false'}" d="${d}" stroke-width="${dims.stroke}" stroke-linecap="square" fill="none"/>`
+              )
+              .join('')
+            return `<svg width="${dims.w}" height="${dims.h}" viewBox="0 0 ${dims.w} ${dims.h}">${bars}</svg>`
+          })
+          .join('')
+      }
+    </script>
+  </body>
+</html>
